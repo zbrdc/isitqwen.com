@@ -15,3 +15,4 @@ data/others.jsonl
 # Local credentials and notes; never published
 access.txt
 docs/seo-audit.md
+__pycache__/
