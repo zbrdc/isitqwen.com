@@ -992,6 +992,10 @@ a:hover {
   font-size: 0.875rem;
 }
 
+.issue .eyebrow {
+  margin-bottom: 1rem;
+}
+
 .issue .issue-note {
   margin-top: 1rem;
   padding-left: 3px;

@@ -86,7 +86,7 @@ function sitemapUrlset(entries) {
  *                     omit it to rewrite every day (a full rebuild).
  */
 export async function build({ changedDays } = {}) {
-  const [records, stats, state] = await Promise.all([
+  const [records, stats, state, otherRecords] = await Promise.all([
     readJsonl(FILES.releases),
     readJson(FILES.stats, { trackingSince: null, days: {}, hours: {} }),
     readJson(FILES.state, { gaps: [] }),
