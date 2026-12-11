@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import {
+  canonicalId,
   findRelease,
   getBases,
   getIndex,
@@ -43,6 +44,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
@@ -84,6 +86,9 @@ async function modelRoute(res, id) {
   }
   const release = await findRelease(id);
   if (!release) {
+    // Hugging Face ids are case-sensitive; a mistyped capitalisation still leads to the page.
+    const canonical = await canonicalId(id);
+    if (canonical) return redirect(res, `/model/${canonical}`);
     return notFound(res, {
       title: 'Not in the archive',
       message: `${id} has not been classified yet. The checker can look at it now.`,
@@ -103,6 +108,15 @@ async function archiveRoute(res, params) {
     task: params.get('task') || '',
   };
   const result = await listReleases({ page, perPage: PER_PAGE, ...query });
+  // An address past the end of the list is not an empty page; it is no page.
+  const pages = Math.max(1, Math.ceil(result.total / PER_PAGE));
+  if (page > pages) {
+    const searched = Boolean(query.q || query.base || query.org || query.tier || query.task);
+    return notFound(res, {
+      title: 'No such page of the archive',
+      message: `${searched ? 'That search has' : 'The archive has'} ${pages} ${pages === 1 ? 'page' : 'pages'} of releases. Page ${page} does not exist.`,
+    });
+  }
   const stats = await getStats();
   html(res, 200, archivePage({ result, page, perPage: PER_PAGE, params: query, trackingSince: stats?.trackingSince }));
 }

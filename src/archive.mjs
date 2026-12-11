@@ -36,6 +36,7 @@ const EMPTY_INDEX = { generatedAt: null, dates: [], counts: {}, ids: {}, idDates
 export async function getIndex() {
   const index = (await readJson(path.join(DATA, 'index.json'))) ?? EMPTY_INDEX;
   if (!index.idDates) index.idDates = new Map(Object.entries(index.ids));
+  if (!index.lowerIds) index.lowerIds = new Map(Object.keys(index.ids ?? {}).map((id) => [id.toLowerCase(), id]));
   return index;
 }
 
@@ -83,6 +84,15 @@ export async function findRelease(id) {
   if (!date) return null;
   const day = await getDay(date);
   return day?.releases.find((release) => release.id === id) ?? null;
+}
+
+/**
+ * The archive's spelling of an id that differs only in capitalisation, or null.
+ * Hugging Face ids are case-sensitive, so this only rescues a mistyped address.
+ */
+export async function canonicalId(id) {
+  const hit = (await getIndex()).lowerIds.get(id.toLowerCase());
+  return hit && hit !== id ? hit : null;
 }
 
 /**

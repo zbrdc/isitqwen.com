@@ -294,10 +294,10 @@ export function archivePage({ result, page, perPage, params, trackingSince }) {
 
   const filtered = filters.length > 0;
   const pager =
-    page > 1 || (shown === perPage && (windowed || page < lastPage))
+    page > 1 || page < lastPage
       ? `<nav class="pager" aria-label="Pagination">
 ${page > 1 ? `<a class="button" href="${esc(pageHref(params, page - 1))}">Newer</a>` : ''}
-${page < lastPage || (windowed && shown === perPage) ? `<a class="button" href="${esc(pageHref(params, page + 1))}">Older</a>` : ''}
+${page < lastPage ? `<a class="button" href="${esc(pageHref(params, page + 1))}">Older</a>` : ''}
 </nav>`
       : '';
 

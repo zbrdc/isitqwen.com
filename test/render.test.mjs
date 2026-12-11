@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modelPage, notQwenPage, qwendexIndexPage, qwendexIssuePage } from '../src/render.mjs';
+import { archivePage, modelPage, notQwenPage, qwendexIndexPage, qwendexIssuePage } from '../src/render.mjs';
 import { ISSUES } from '../src/qwendex.mjs';
 
 const summary = {
@@ -133,4 +133,32 @@ test('a fingerprint that overrode a declared base shows both', () => {
   );
   assert.match(html, /declares meta-llama\/Llama-3\.1-8B as its base model, but its config\.json names a Qwen architecture/);
   assert.match(html, /<th scope="row">Declared base<\/th>/);
+});
+
+test('the archive pager never links past the last page', () => {
+  const releases = Array.from({ length: 50 }, (_, i) => ({
+    id: `org/model-${i}`,
+    t: '2026-12-11T01:00:00.000Z',
+    c: '2026-12-11T02:00:00.000Z',
+    task: null,
+    tier: 'declared',
+    ev: [{ tier: 'declared', relation: 'finetune', ref: 'Qwen/Qwen3-4B' }],
+    fp: null,
+  }));
+  const blank = { q: '', base: '', org: '', tier: '', task: '' };
+  const page = (pageNo, total, windowed, params = blank) =>
+    archivePage({ result: { releases, total, windowed }, page: pageNo, perPage: 50, params, trackingSince: null });
+
+  const first = page(1, 120, false);
+  assert.match(first, /href="\/models\/\?page=2">Older<\/a>/);
+  assert.doesNotMatch(first, /Newer/);
+  const middle = page(2, 120, false);
+  assert.match(middle, /Newer/);
+  assert.match(middle, /Older/);
+  // A full last page used to offer an "Older" link to an empty page.
+  assert.doesNotMatch(page(1, 50, false), /Older/);
+  assert.doesNotMatch(page(1, 50, true, { ...blank, base: 'Qwen/Qwen3-4B' }), /Older/);
+  assert.match(page(1, 120, true, { ...blank, base: 'Qwen/Qwen3-4B' }), /Older/);
+  assert.doesNotMatch(page(3, 120, false), /Older/);
+  assert.match(page(3, 120, false), /Newer/);
 });
