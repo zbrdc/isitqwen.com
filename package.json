@@ -2,6 +2,7 @@
   "name": "isitqwen.com",
   "version": "1.0.0",
   "description": "Is it Qwen? Yes. Labels new model releases that are Qwen.",
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=18"

@@ -128,3 +128,7 @@ time. Two copies are kept.
 - The archive starts with the first run. It cannot be backfilled.
 - The display typeface is Big Shoulders Display, under the SIL Open Font License
   (`site/fonts/OFL.txt`).
+
+## License
+
+This repository is licensed under the Apache License 2.0. See [LICENSE](LICENSE).
