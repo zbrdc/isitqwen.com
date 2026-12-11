@@ -46,7 +46,7 @@ the hourly job and in the browser.
 
 ## Running it locally
 
-Node 18 or newer (developed on 22 and 24). There is nothing to install.
+Node 22 or newer (developed on 22 and 24). There is nothing to install.
 
 | Command | What it does |
 |---|---|

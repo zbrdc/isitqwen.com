@@ -10,6 +10,9 @@ repository:
   ISITQWEN_MCP_URL      the hosting MCP endpoint, for example
                         https://<server>/mcp
 
+The endpoint must be an https:// address and must not redirect: the credential
+is sent to that address and to nowhere else.
+
 Usage:  ISITQWEN_MCP_URL=https://<server>/mcp python3 scripts/pull-archive.py
 """
 import datetime
@@ -26,12 +29,22 @@ APP = "apps/isitqwen"
 FILES = ["data/releases.jsonl", "data/stats.json", "data/state.json", "data/lineage.json"]
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The credential must never follow a redirect to another address."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError(f"the MCP endpoint redirected to {newurl}; refusing to send the credential there")
+
+
 class Mcp:
     """A minimal MCP client over streamable HTTP."""
 
     def __init__(self, endpoint, token):
+        if not endpoint.startswith("https://"):
+            raise RuntimeError("the MCP endpoint must be an https:// address")
         self.endpoint = endpoint
         self.token = token
+        self.opener = urllib.request.build_opener(NoRedirect)
         self.session = None
         self.counter = 0
         self.rpc("initialize", {
@@ -54,7 +67,7 @@ class Mcp:
         request.add_header("Accept", "application/json, text/event-stream")
         if self.session:
             request.add_header("Mcp-Session-Id", self.session)
-        with urllib.request.urlopen(request, timeout=300) as response:
+        with self.opener.open(request, timeout=300) as response:
             if not self.session:
                 self.session = response.headers.get("mcp-session-id")
             raw = response.read().decode()
