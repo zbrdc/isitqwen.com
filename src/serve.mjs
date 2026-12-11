@@ -56,8 +56,6 @@ const COMPRESSIBLE = new Set(['.json']); // the web server compresses the other 
 const COMPRESSED_LIMIT = 24;
 const compressed = new Map(); // file -> { mtimeMs, body }
 
-const hasPage = (release) => Boolean(release.tier) && release.tier !== 'name';
-
 function send(res, status, type, body, { cache = 'no-cache', location, headers } = {}) {
   const buffer = Buffer.isBuffer(body) ? body : Buffer.from(body);
   res.writeHead(status, {
@@ -88,13 +86,6 @@ async function modelRoute(res, id) {
     return notFound(res, {
       title: 'Not in the archive',
       message: `${id} has not been classified yet. The checker can look at it now.`,
-      checkId: id,
-    });
-  }
-  if (!hasPage(release)) {
-    return notFound(res, {
-      title: 'No page for this model',
-      message: `${id} is in the archive, but only its name or a tag mentions Qwen. That is not enough evidence for a page of its own.`,
       checkId: id,
     });
   }
@@ -133,8 +124,11 @@ async function baseRoute(res, slug) {
 
 async function badgeRoute(res, id) {
   const release = await findRelease(id);
-  if (!release || !hasPage(release)) {
-    return notFound(res, { title: 'No badge for this model', message: `${id} has no page, so it has no badge.`, checkId: id });
+  if (!release) {
+    return notFound(res, { title: 'No badge for this model', message: `${id} has not been classified yet, so it has no badge.`, checkId: id });
+  }
+  if (release.tier === 'name') {
+    return notFound(res, { title: 'No badge for this model', message: `${id} is a name-only match, so it has no badge.`, checkId: id });
   }
   send(res, 200, 'image/svg+xml; charset=utf-8', badgeSvg(), { cache: 'public, max-age=3600' });
 }

@@ -28,7 +28,7 @@ const encodeId = (id) => id.split('/').map(encodeURIComponent).join('/');
 const modelPath = (id) => `/model/${encodeId(id)}`;
 const hfUrl = (id) => `https://huggingface.co/${encodeId(id)}`;
 const looksLikeId = (value) => /^[^/\s]+\/[^/\s]+$/.test(value);
-const hasPage = (release) => Boolean(release.tier) && release.tier !== 'name';
+const hasPage = (release) => Boolean(release.tier);
 
 const numberFormat = new Intl.NumberFormat('en');
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
@@ -92,7 +92,7 @@ function summary(release) {
     }
     return `${id} declares no base model, but its ${file} names a Qwen architecture (${first.ref}).`;
   }
-  return `${id} is labelled only because its name or a tag mentions Qwen, which is not enough evidence for a page of its own.`;
+  return `${id} is listed only because its name or a tag mentions Qwen. Nothing in its model card or its config file points to Qwen.`;
 }
 
 function evidenceRows(release) {
@@ -115,6 +115,8 @@ function evidenceRows(release) {
       rows.push(['Base-model lineage', `${refLink(ev.ref)} is ${esc(phrase)} ${refLink(ev.via)}`, `<a href="${esc(card)}" rel="noopener">model card</a>`]);
     } else if (ev.tier === 'fingerprint') {
       rows.push(['Architecture', `The config names ${code(ev.ref)}`, blob(release.fp?.file || 'config.json')]);
+    } else if (ev.tier === 'name') {
+      rows.push(['Name or tag', esc(ev.text || 'the name or a tag mentions Qwen'), `<a href="${esc(hfUrl(release.id))}" rel="noopener">model page</a>`]);
     }
   }
 
@@ -192,7 +194,8 @@ export function modelPage(release, related) {
   const url = ORIGIN + modelPath(release.id);
   const lede = summary(release);
   const description = lede.length > 155 ? `${lede.slice(0, 152)}...` : lede;
-  const title = `${question(release)} Yes.`;
+  const nameOnly = release.tier === 'name';
+  const title = `${question(release)} ${nameOnly ? 'Name only.' : 'Yes.'}`;
   const checked = release.c || release.t;
 
   const jsonLd = JSON.stringify({
@@ -233,7 +236,7 @@ export function modelPage(release, related) {
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span><a href="/models/">Archive</a></span><span>${esc(org)}</span></nav>
 <p class="eyebrow">${esc(org)}</p>
 <h1>${esc(question(release))}</h1>
-<p class="verdict"><span class="stamp stamp--big">Qwen</span><span class="verdict-text">Yes.</span></p>
+<p class="verdict${nameOnly ? ' verdict--name' : ''}"><span class="stamp stamp--big${nameOnly ? ' stamp--name' : ''}">${nameOnly ? 'Name only' : 'Qwen'}</span><span class="verdict-text">${nameOnly ? 'The name says so.' : 'Yes.'}</span></p>
 <p class="lede">${esc(lede)}</p>
 
 <h2>Evidence</h2>
@@ -257,12 +260,13 @@ ${release.task ? `<dt>Task</dt><dd>${esc(release.task.replace(/-/g, ' '))}</dd>\
 <h2>Related models</h2>
 ${relatedHtml}
 
-<h2>Badge</h2>
+${nameOnly ? '<h2>Badge</h2>\n<p class="muted">There is no badge for a name-only match: a badge would claim more than the evidence does.</p>' : `<h2>Badge</h2>
 <p>For a model card, to link back to this verdict:</p>
-<pre class="embed"><code>${esc(badge)}</code></pre>
+<pre class="embed"><code>${esc(badge)}</code></pre>`}
 </article>`;
 
-  return layout({ title: `${title} | Is It Qwen?`, description, canonical: url, active: 'archive', body, jsonLd });
+  // A name-only match is a page you can read, not one search engines should rank.
+  return layout({ title: `${title} | Is It Qwen?`, description, canonical: url, active: 'archive', body, jsonLd, noindex: nameOnly });
 }
 
 function pageHref(params, page) {

@@ -76,6 +76,26 @@ test('a model page is titled after what the evidence says it is', () => {
   assert.match(page('finetune', 'fingerprint'), /<title>Is model a Qwen model\? Yes\./);
 });
 
+test('a name-only match gets a page that says so, without a badge, and is not indexed', () => {
+  const html = modelPage(
+    {
+      id: 'themes12/Pappim-Qwen3.8-27B',
+      t: '2026-12-11T04:06:51.000Z',
+      c: '2026-12-11T04:07:32.227Z',
+      tier: 'name',
+      ev: [{ tier: 'name', text: 'the name says Qwen' }],
+      fp: null,
+    },
+    [],
+  );
+  assert.match(html, /<title>Is Pappim-Qwen3\.8-27B a Qwen model\? Name only\./);
+  assert.match(html, /<meta name="robots" content="noindex, follow">/);
+  assert.match(html, /listed only because its name or a tag mentions Qwen/);
+  assert.match(html, /<th scope="row">Name or tag<\/th>/);
+  assert.match(html, /There is no badge for a name-only match/);
+  assert.doesNotMatch(html, /verdict-text">Yes\./);
+});
+
 test('a fingerprint that overrode a declared base shows both', () => {
   const html = modelPage(
     {

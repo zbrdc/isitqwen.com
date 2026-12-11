@@ -42,7 +42,7 @@ const xml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const looksLikeId = (value) => /^[^/\s]+\/[^/\s]+$/.test(value);
 
 /** A release gets a page only when the evidence is more than its name. */
-export const hasPage = (release) => Boolean(release.tier) && release.tier !== 'name';
+export const hasPage = (release) => Boolean(release.tier);
 
 /** URL slug for a base model's hub page, e.g. Qwen/Qwen3-8B -> qwen3-8b. */
 export function baseSlug(id) {
@@ -131,7 +131,8 @@ export async function build({ changedDays } = {}) {
     await writeJson(path.join(FILES.siteData, 'days', `${date}.json`), { date, count: releases.length, releases });
     await writeFile(
       path.join(FILES.site, 'sitemaps', `models-${date}.xml`),
-      sitemapUrlset(releases.filter(hasPage).map((r) => ({ loc: ORIGIN + modelPath(r.id), lastmod: r.t.slice(0, 10) }))),
+      // Name-only pages are noindex, so they stay out of the sitemap.
+      sitemapUrlset(releases.filter((r) => r.tier !== 'name').map((r) => ({ loc: ORIGIN + modelPath(r.id), lastmod: r.t.slice(0, 10) }))),
     );
   }
 

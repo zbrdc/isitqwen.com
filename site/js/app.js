@@ -90,9 +90,8 @@ function refNode(ref) {
   return looksLikeId(ref) ? h('a', { href: modelUrl(ref), rel: 'noopener', text: ref }) : ref;
 }
 
-/** Releases with real evidence have a page of their own; the rest link to Hugging Face. */
-const releaseHref = (release) =>
-  release.tier === 'name' ? modelUrl(release.id) : `/model/${encodeId(release.id)}`;
+/** Every archived release has a page of its own. */
+const releaseHref = (release) => `/model/${encodeId(release.id)}`;
 
 /** The nodes that spell out one piece of evidence. */
 function evidenceNodes(ev) {
