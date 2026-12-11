@@ -3,6 +3,13 @@
 import { RELATION_PHRASES, TIER_LABELS } from '../site/js/classify.js';
 
 const ORIGIN = 'https://isitqwen.com';
+// Google Tag Manager, as high in the head as it goes.
+const TAG_MANAGER = `<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-W5WRGHGS"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>`;
 const NAV = [
   ['/#feed', 'Latest', 'latest'],
   ['/models/', 'Archive', 'archive'],
@@ -10,6 +17,7 @@ const NAV = [
   ['/#numbers', 'Numbers', 'numbers'],
   ['/methodology/', 'Method', 'method'],
   ['/about/', 'About', 'about'],
+  ['https://github.com/zbrdc/isitqwen.com', 'GitHub', 'github'],
 ];
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -130,10 +138,14 @@ function releaseRow(release) {
 }
 
 export function layout({ title, description, canonical, active = '', body, jsonLd = '', noindex = false }) {
-  const nav = NAV.map(([href, label, key]) => `<a href="${href}"${key === active ? ' aria-current="page"' : ''}>${label}</a>`).join('\n');
+  const nav = NAV.map(([href, label, key]) => {
+    const external = href.startsWith('http');
+    return `<a href="${href}"${external ? ' rel="noopener"' : ''}${key === active ? ' aria-current="page"' : ''}>${label}</a>`;
+  }).join('\n');
   return `<!doctype html>
 <html lang="en">
 <head>
+${TAG_MANAGER}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
