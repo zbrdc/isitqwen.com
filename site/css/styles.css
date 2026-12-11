@@ -325,6 +325,43 @@ a:hover {
   text-transform: uppercase;
 }
 
+/* View switch: the two ways to look at a list */
+
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.view {
+  appearance: none;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font: 700 0.8125rem/1.1 var(--sans);
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.view:hover {
+  background: var(--paper-2);
+}
+
+.view[aria-current="page"],
+.view[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* A view that is switched off stays off, whatever display the element has. */
+[hidden] {
+  display: none !important;
+}
+
 /* Buttons and chips */
 
 .button {

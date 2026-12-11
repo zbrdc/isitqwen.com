@@ -169,6 +169,16 @@ export async function build({ changedDays } = {}) {
       .map(([id, count]) => ({ id, count })),
   });
 
+  // The same counts by month, for the Qwendex write-up.
+  const otherByMonth = {};
+  for (const date of ledgerDays) {
+    const month = date.slice(0, 7);
+    const entry = (otherByMonth[month] ??= { declared: 0, bases: {} });
+    entry.declared += stats.days[date].otherDeclared ?? 0;
+    for (const [id, count] of Object.entries(stats.days[date].otherBases)) entry.bases[id] = (entry.bases[id] || 0) + count;
+  }
+  await writeJson(path.join(FILES.siteData, 'other-bases-by-month.json'), { generatedAt, months: otherByMonth });
+
   const days = Object.keys(stats.days)
     .sort()
     .map((date) => ({ date, models: stats.days[date].models, qwen: stats.days[date].qwen }));

@@ -99,6 +99,10 @@ async function modelRoute(res, id) {
 }
 
 async function archiveRoute(res, params) {
+  // The second view of the list: what the rest of Hugging Face is built on.
+  if (params.get('view') === 'rest') {
+    return html(res, 200, archivePage({ view: 'rest', rest: await getOtherBases() }), { cache: PAGE_CACHE });
+  }
   const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1);
   const query = {
     q: (params.get('q') || '').trim().slice(0, 100),

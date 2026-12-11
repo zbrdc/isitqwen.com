@@ -19,6 +19,12 @@ const summary = {
   orgs: [{ id: 'someone', count: 4 }],
   publisherCount: 50,
   oneOff: 30,
+  otherBases: [
+    { id: 'meta-llama/Llama-3.1-8B-Instruct', count: 40 },
+    { id: 'mistralai/Mistral-7B-v0.3', count: 25 },
+  ],
+  otherBaseCount: 12,
+  otherWithBase: 500,
   days: [
     { date: '2026-12-10', models: 588, qwen: 149 },
     { date: '2026-12-11', models: 412, qwen: 151 },
@@ -32,12 +38,80 @@ test('an issue fills in its figures and leaves no placeholder behind', () => {
   assert.doesNotMatch(html, /\{\w+\}/);
   assert.match(html, /<link rel="canonical" href="https:\/\/isitqwen\.com\/qwendex\/2026-12\/">/);
   assert.match(html, /"@type":"Article"/);
+  assert.match(html, /<h2>What the rest of Hugging Face is built on<\/h2>/);
+  assert.match(html, /500 of them declare one that is not Qwen, and between them they name 12 different ones/);
+  // Every issue, not just the first, must have a figure for every placeholder.
+  for (const issue of ISSUES) {
+    assert.doesNotMatch(qwendexIssuePage({ issue, summary, updatedAt: '2026-12-11T04:00:00.000Z' }), /\{\w+\}/);
+  }
+});
+
+test('the archive offers a second view: what the rest of Hugging Face is built on', () => {
+  const rest = archivePage({
+    view: 'rest',
+    rest: {
+      since: '2026-12-10',
+      declared: 412,
+      none: 300,
+      bases: [
+        { id: 'meta-llama/Llama-3.1-8B-Instruct', count: 40 },
+        { id: '<img src=x onerror=alert(1)>', count: 3 },
+      ],
+    },
+  });
+  assert.match(rest, /<h1>What the rest of Hugging Face is built on<\/h1>/);
+  assert.match(rest, /2 base models, named by 412 uploads with no Qwen evidence since December 10, 2026/);
+  assert.match(rest, /<link rel="canonical" href="https:\/\/isitqwen\.com\/models\/\?view=rest">/);
+  assert.ok(!rest.includes('<img src=x'));
+  assert.match(rest, /href="\/models\/\?view=rest" aria-current="page"/);
+  assert.match(rest, /href="\/models\/">Qwen releases<\/a>/);
+
+  const releases = [
+    {
+      id: 'org/model',
+      t: '2026-12-11T01:00:00.000Z',
+      c: '2026-12-11T02:00:00.000Z',
+      task: null,
+      tier: 'declared',
+      ev: [{ tier: 'declared', relation: 'finetune', ref: 'Qwen/Qwen3-4B' }],
+      fp: null,
+    },
+  ];
+  const list = archivePage({
+    result: { releases, total: 1, windowed: false },
+    page: 1,
+    perPage: 50,
+    params: { q: '', base: '', org: '', tier: '', task: '' },
+    trackingSince: null,
+  });
+  assert.match(list, /href="\/models\/" aria-current="page">Qwen releases<\/a>/);
+  assert.match(list, /href="\/models\/\?view=rest">What the rest of Hugging Face is built on<\/a>/);
+  assert.doesNotMatch(list, /What the rest of Hugging Face is built on<\/h1>/);
+});
+
+test('the not-Qwen page points to the full table of base models', () => {
+  const html = notQwenPage({
+    stats: { total: { models: 1000, qwen: 300 } },
+    ledger: {
+      since: '2026-12-10',
+      declared: 400,
+      none: 300,
+      bases: Array.from({ length: 30 }, (_, i) => ({ id: `org/base-${i}`, count: 30 - i })),
+    },
+    releases: [],
+    total: 700,
+  });
+  assert.match(html, /<h2>What the rest of Hugging Face is built on<\/h2>/);
+  assert.match(html, /See all 30 base models/);
+  assert.doesNotMatch(html, /org\/base-29/);
 });
 
 test('an issue escapes ids that come from Hugging Face', () => {
   const html = qwendexIssuePage({ issue: ISSUES[0], summary: { ...summary, bases: [{ id: '<img src=x onerror=alert(1)>', count: 20 }] } });
   assert.ok(!html.includes('<img src=x'));
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  const other = qwendexIssuePage({ issue: ISSUES[0], summary: { ...summary, otherBases: [{ id: '<svg onload=alert(1)>', count: 5 }] } });
+  assert.ok(!other.includes('<svg onload'));
 });
 
 test('the Qwendex index links to every issue', () => {

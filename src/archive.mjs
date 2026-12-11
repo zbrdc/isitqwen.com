@@ -73,6 +73,8 @@ export async function getOtherLedger() {
   return value;
 }
 export const getOtherBases = () => readJson(path.join(DATA, 'other-bases.json'));
+
+export const getOtherBasesByMonth = () => readJson(path.join(DATA, 'other-bases-by-month.json'));
 export const getMonths = () => readJson(path.join(DATA, 'months.json'));
 
 export async function getBases() {
@@ -178,7 +180,7 @@ export async function listReleases({ page = 1, perPage = 50, q, base, org, tier,
  * from the archive.
  */
 export async function summarizeMonth(month) {
-  const [index, months, stats] = await Promise.all([getIndex(), getMonths(), getStats()]);
+  const [index, months, stats, otherMonths] = await Promise.all([getIndex(), getMonths(), getStats(), getOtherBasesByMonth()]);
   const totals = months?.months.find((m) => m.month === month) ?? null;
   const dates = index.dates.filter((date) => date.startsWith(month)).sort();
   const tiers = {};
@@ -209,6 +211,11 @@ export async function summarizeMonth(month) {
     }
   }
 
+  // The other side of the month: base models named by uploads with no Qwen evidence.
+  const otherMonth = otherMonths?.months?.[month] ?? null;
+  const otherBases = { ...(otherMonth?.bases ?? {}) };
+  const otherWithBase = otherMonth?.declared ?? 0;
+
   const byCount = (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]);
   const checked = totals?.models ?? 0;
   const qwen = totals?.qwen ?? 0;
@@ -228,6 +235,9 @@ export async function summarizeMonth(month) {
     orgs: Object.entries(orgs).sort(byCount).slice(0, 10).map(([id, count]) => ({ id, count })),
     publisherCount: Object.keys(orgs).length,
     oneOff: Object.values(orgs).filter((count) => count === 1).length,
+    otherBases: Object.entries(otherBases).sort(byCount).slice(0, 10).map(([id, count]) => ({ id, count })),
+    otherBaseCount: Object.keys(otherBases).length,
+    otherWithBase,
     days: (stats?.days ?? []).filter((d) => d.date.startsWith(month)),
   };
 }

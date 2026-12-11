@@ -89,8 +89,17 @@
         <h2 id="feed-title">Latest releases</h2>
         <p class="muted" id="feed-count">Loading&hellip;</p>
       </div>
+      <div class="views" id="feed-views" role="group" aria-label="What to show">
+        <button type="button" class="view" data-view="qwen" aria-pressed="true">Qwen releases</button>
+        <button type="button" class="view" data-view="rest" aria-pressed="false">What the rest of Hugging Face is built on</button>
+      </div>
       <div class="filters" id="filters" role="group" aria-label="Filter the feed"></div>
       <ol class="feed" id="feed-list"></ol>
+      <div id="rest" hidden>
+        <p class="muted" id="rest-count">Loading&hellip;</p>
+        <ol class="ranked" id="rest-list"></ol>
+        <p class="more"><a href="/models/?view=rest" id="rest-all">See all base models</a> &middot; <a href="/not-qwen/">See the uploads with no Qwen evidence</a></p>
+      </div>
       <div class="feed-foot">
         <button type="button" class="button" id="load-more">Load older releases</button>
         <a href="/models/">Browse the full archive</a>
@@ -135,7 +144,7 @@
           <ol class="ranked" id="tiers"></ol>
         </figure>
       </div>
-      <p class="more"><a href="/not-qwen/">What the rest of Hugging Face is built on</a></p>
+      <p class="more"><a href="/models/?view=rest">What the rest of Hugging Face is built on</a></p>
     </section>
 
     <section class="section prose" aria-labelledby="how-title">

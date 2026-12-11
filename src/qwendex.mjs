@@ -26,7 +26,7 @@ export const ISSUES = [
         body: [
           'Evidence is ranked, strongest first, and a release is counted under the strongest kind it has.',
           '{declared} releases declare a Qwen base model in their own model card. {lineage} more name a base that is not called Qwen but is itself built on one. {fingerprint} declare no base at all and were caught by their config file, which names a Qwen architecture.',
-          'The other {nameOnly} rest on a name or a tag alone. They stay in the archive with that label, but they do not get pages of their own: a name is a claim, not evidence.',
+          'The other {nameOnly} rest on a name or a tag alone. They stay in the archive with that label and get a page that says so, but they are not offered to search engines and carry no badge: a name is a claim, not evidence.',
         ],
       },
       {
@@ -34,6 +34,13 @@ export const ISSUES = [
         table: 'bases',
         body: [
           '{withBase} releases name a base model, and between them they name {bases} different ones. The most common was {topBase}, with {topBaseCount} releases. The five most common together account for {top5Share} of the month’s Qwen releases.',
+        ],
+      },
+      {
+        heading: 'What the rest of Hugging Face is built on',
+        table: 'otherBases',
+        body: [
+          'The uploads that showed no evidence of Qwen name base models too. {otherWithBase} of them declare one that is not Qwen, and between them they name {otherBases} different ones. The most common was {otherTopBase}, with {otherTopBaseCount} uploads.',
         ],
       },
       {

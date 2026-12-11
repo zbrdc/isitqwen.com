@@ -279,7 +279,43 @@ function pageHref(params, page) {
   return `/models/${query ? `?${query}` : ''}`;
 }
 
-export function archivePage({ result, page, perPage, params, trackingSince }) {
+/** The two ways to look at the archive: the Qwen releases, or what the rest is built on. */
+function viewTabs(current) {
+  const tab = (href, label, active) =>
+    `<a class="view" href="${href}"${active ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<nav class="views" aria-label="What to show">
+${tab('/models/', 'Qwen releases', current === 'releases')}
+${tab('/models/?view=rest', 'What the rest of Hugging Face is built on', current === 'rest')}
+</nav>`;
+}
+
+/** The other side of the archive: the base models named by uploads with no Qwen evidence. */
+function restPage(rest) {
+  const bases = rest?.bases ?? [];
+  const since = rest?.since ? ` since ${formatDate(rest.since)}` : '';
+  const rows = bases.slice(0, 100).map((base) => [refLink(base.id), num(base.count)]);
+  const body = `<section class="section">
+${viewTabs('rest')}
+<div class="section-head">
+<h1>What the rest of Hugging Face is built on</h1>
+<p class="muted">${rows.length ? `${num(bases.length)} base models, named by ${num(rest.declared ?? 0)} uploads with no Qwen evidence${since}.` : 'No base models have been counted yet.'}</p>
+</div>
+<p class="lede">Every new upload is checked for evidence of Qwen. These are the base models declared by the ones that showed none. That is not proof that they are not Qwen: it means nothing in the model card or the config file pointed to Qwen.</p>
+${rows.length ? dataTable(['Base model', 'Uploads'], rows) : ''}
+${bases.length > rows.length ? `<p class="muted">The ${num(rows.length)} most common of ${num(bases.length)}.</p>` : ''}
+<p class="more"><a href="/not-qwen/">See the uploads with no Qwen evidence</a> &middot; <a href="/models/">Back to the Qwen releases</a></p>
+</section>`;
+  return layout({
+    title: 'What the rest of Hugging Face is built on | Is It Qwen?',
+    description: `The base models declared by Hugging Face uploads that showed no evidence of being Qwen${since}.`,
+    canonical: `${ORIGIN}/models/?view=rest`,
+    active: 'archive',
+    body,
+  });
+}
+
+export function archivePage({ result, page, perPage, params, trackingSince, view = 'releases', rest = null }) {
+  if (view === 'rest') return restPage(rest);
   const { releases, total, windowed } = result;
   const shown = releases.length;
   const lastPage = Math.max(1, Math.ceil(total / perPage));
@@ -302,6 +338,7 @@ ${page < lastPage ? `<a class="button" href="${esc(pageHref(params, page + 1))}"
       : '';
 
   const body = `<section class="section">
+${viewTabs('releases')}
 <div class="section-head">
 <h1>Archive</h1>
 <p class="muted">${num(total)} ${windowed ? 'matching releases in the last 30 days' : `releases labelled Qwen${since}`}.</p>
@@ -440,6 +477,10 @@ const TABLES = {
     if (summary.bases.length === 0) return '<p class="muted">No base models were declared.</p>';
     return dataTable(['Base model', 'Releases'], summary.bases.map((base) => [refLink(base.id), num(base.count)]));
   },
+  otherBases(summary) {
+    if (!summary.otherBases || summary.otherBases.length === 0) return '<p class="muted">No base models were declared.</p>';
+    return dataTable(['Base model', 'Uploads'], summary.otherBases.map((base) => [refLink(base.id), num(base.count)]));
+  },
   relations(summary) {
     const rows = Object.entries(RELATION_LABELS).map(([key, label]) => [esc(label), num(summary.relations[key] ?? 0)]);
     return dataTable(['Kind', 'Releases'], rows);
@@ -485,6 +526,7 @@ ${bars.join('\n')}
 
 function issueFigures(summary) {
   const top = summary.bases[0];
+  const otherTop = summary.otherBases?.[0] ?? null;
   const top5 = summary.bases.slice(0, 5).reduce((sum, base) => sum + base.count, 0);
   return {
     since: summary.first ? formatDate(summary.first) : 'the start of tracking',
@@ -507,6 +549,10 @@ function issueFigures(summary) {
     merges: num(summary.relations.merge ?? 0),
     publishers: num(summary.publisherCount),
     oneOff: num(summary.oneOff),
+    otherWithBase: num(summary.otherWithBase ?? 0),
+    otherBases: num(summary.otherBaseCount ?? 0),
+    otherTopBase: otherTop ? otherTop.id : 'none',
+    otherTopBaseCount: num(otherTop ? otherTop.count : 0),
   };
 }
 
@@ -615,9 +661,10 @@ export function notQwenPage({ stats, ledger, releases = [], total = 0, page = 1,
     : '<p class="muted">This part of the ledger starts with the next hourly run.</p>';
 
   const baseRows = (ledger?.bases ?? []).slice(0, 25).map((base) => [refLink(base.id), num(base.count)]);
+  const allBases = ledger?.bases?.length ?? 0;
   const basesHtml = baseRows.length
     ? `<p>The base models declared by uploads with no Qwen evidence, counted since ${esc(ledgerSince)}.</p>
-${dataTable(['Base model', 'Releases'], baseRows)}`
+${dataTable(['Base model', 'Uploads'], baseRows)}${allBases > baseRows.length ? `\n<p class="muted"><a href="/models/?view=rest">See all ${num(allBases)} base models</a></p>` : ''}`
     : '<p class="muted">No base models have been counted yet.</p>';
 
   // The explanation belongs on the first page; the rest is the list.
@@ -629,7 +676,7 @@ ${dataTable(['Base model', 'Releases'], baseRows)}`
 ${meanings}
 <p class="lede">A model can still be a Qwen fine-tune and say nothing about it: a base model can be left out of the card, and a config can be rewritten.</p>
 
-<h2>What the rest is built on</h2>
+<h2>What the rest of Hugging Face is built on</h2>
 ${basesHtml}
 `
       : '';

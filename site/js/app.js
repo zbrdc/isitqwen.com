@@ -114,6 +114,8 @@ const state = {
   stats: null,
   filters: { kind: 'all', tier: 'all', task: 'all' },
   visible: PAGE_SIZE,
+  view: 'qwen',
+  rest: null,
 };
 
 function addReleases(releases) {
@@ -505,9 +507,52 @@ function refreshTimes() {
   if (state.stats) $('#updated').textContent = `Updated ${timeAgo(state.stats.generatedAt)}.`;
 }
 
+// The second view of the feed: what the rest of Hugging Face is built on.
+
+async function renderRest() {
+  const list = $('#rest-list');
+  if (!state.rest) {
+    try {
+      state.rest = await loadJson('/data/other-bases.json');
+    } catch (err) {
+      console.error(err);
+      list.replaceChildren(h('li', { class: 'muted', text: 'This could not be loaded. Try reloading the page.' }));
+      return;
+    }
+  }
+  const { bases = [], declared = 0, since } = state.rest;
+  const rows = bases.slice(0, 25).map((base) => [base.id, base.count]);
+  renderRanked(list, rows, (id) => refNode(id));
+  $('#rest-count').textContent = bases.length
+    ? `${num(bases.length)} base models, named by ${num(declared)} uploads with no Qwen evidence${since ? ` since ${absoluteTime(since)}` : ''}.`
+    : 'No base models have been counted yet.';
+  if (bases.length > rows.length) $('#rest-all').textContent = `See all ${num(bases.length)} base models`;
+}
+
+function setView(view) {
+  state.view = view;
+  const rest = view === 'rest';
+  for (const selector of ['#feed-count', '#filters', '#feed-list', '.feed-foot']) $(selector).hidden = rest;
+  $('#rest').hidden = !rest;
+  $('#feed-title').textContent = rest ? 'What the rest of Hugging Face is built on' : 'Latest releases';
+  for (const button of document.querySelectorAll('#feed-views .view')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+  const url = new URL(location.href);
+  if (rest) url.searchParams.set('view', 'rest');
+  else url.searchParams.delete('view');
+  history.replaceState(null, '', url);
+  if (rest) renderRest();
+  else renderFeed();
+}
+
 // Start
 
 async function init() {
+  $('#feed-views').addEventListener('click', (event) => {
+    const button = event.target.closest('.view');
+    if (button) setView(button.dataset.view);
+  });
   $('#filters').addEventListener('click', (event) => {
     const button = event.target.closest('.chip');
     if (!button) return;
@@ -539,6 +584,7 @@ async function init() {
     renderFeed();
     renderNumbers();
     refreshTimes();
+    if (new URLSearchParams(location.search).get('view') === 'rest') setView('rest');
   } catch (err) {
     console.error(err);
     $('#feed-count').textContent = 'The feed could not be loaded. Try reloading the page.';
