@@ -86,6 +86,18 @@ export function fingerprintFromConfig(config, file = 'config.json') {
   };
 }
 
+/** The fingerprint as stored with a release: what the page shows as facts. */
+export function fingerprintFacts(fp) {
+  if (!fp || (!fp.modelType && fp.architectures.length === 0 && !fp.baseModel)) return null;
+  return {
+    file: fp.file,
+    modelType: fp.modelType,
+    architectures: fp.architectures,
+    vocabSize: fp.vocabSize,
+    baseModel: fp.baseModel,
+  };
+}
+
 /** A plain sentence for one piece of evidence. */
 export function describeEvidence(ev) {
   if (ev.relation && ev.ref) {

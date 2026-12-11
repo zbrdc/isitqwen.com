@@ -56,3 +56,16 @@ export async function appendJsonl(file, records) {
   }
   await fs.appendFile(file, `${prefix}${records.map((r) => JSON.stringify(r)).join('\n')}\n`);
 }
+
+/** Rewrite a JSONL file atomically. */
+export async function writeJsonl(file, records) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  const handle = await fs.open(tmp, 'w');
+  try {
+    for (const record of records) await handle.write(`${JSON.stringify(record)}\n`);
+  } finally {
+    await handle.close();
+  }
+  await fs.rename(tmp, file);
+}

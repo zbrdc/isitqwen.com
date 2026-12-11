@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Is It Qwen?</title>
+    <link>https://isitqwen.com/</link>
+    <description>New model releases that are Qwen.</description>
+    <language>en</language>
+    <lastBuildDate>Fri, 11 Dec 2026 03:22:06 GMT</lastBuildDate>
+    <item>
+      <title>koiralasmn/askdafa-qwen3-8b-lora is Qwen</title>
+      <link>https://isitqwen.com/model/koiralasmn/askdafa-qwen3-8b-lora</link>
+      <guid isPermaLink="false">koiralasmn/askdafa-qwen3-8b-lora</guid>
+      <pubDate>Fri, 11 Dec 2026 03:17:32 GMT</pubDate>
+      <description>adapter on Qwen/Qwen3-8B</description>
+    </item>
+    <item>
+      <title>MichaelAnthony/qwen4-35b-a3b-basalt-2x5060ti is Qwen</title>
+      <link>https://huggingface.co/MichaelAnthony/qwen4-35b-a3b-basalt-2x5060ti</link>
+      <guid isPermaLink="false">MichaelAnthony/qwen4-35b-a3b-basalt-2x5060ti</guid>
+      <pubDate>Fri, 11 Dec 2026 03:17:15 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>noir1112/Qwen3-4B-Tutor-GGUF is Qwen</title>
+      <link>https://isitqwen.com/model/noir1112/Qwen3-4B-Tutor-GGUF</link>
+      <guid isPermaLink="false">noir1112/Qwen3-4B-Tutor-GGUF</guid>
+      <pubDate>Fri, 11 Dec 2026 03:13:38 GMT</pubDate>
+      <description>quantized from noir1112/Qwen3-4B-Tutor-lora</description>
+    </item>
+    <item>
+      <title>noir1112/Qwen3-4B-Tutor-lora is Qwen</title>
+      <link>https://isitqwen.com/model/noir1112/Qwen3-4B-Tutor-lora</link>
+      <guid isPermaLink="false">noir1112/Qwen3-4B-Tutor-lora</guid>
+      <pubDate>Fri, 11 Dec 2026 03:13:21 GMT</pubDate>
+      <description>adapter on Qwen/Qwen3-4B-Instruct-2507</description>
+    </item>
+    <item>
+      <title>Nydeyas/Qwen3.8-27B-TM-Gemma4-Glimmer-v3-Q4_K_S-GGUF is Qwen</title>
+      <link>https://isitqwen.com/model/Nydeyas/Qwen3.8-27B-TM-Gemma4-Glimmer-v3-Q4_K_S-GGUF</link>
+      <guid isPermaLink="false">Nydeyas/Qwen3.8-27B-TM-Gemma4-Glimmer-v3-Q4_K_S-GGUF</guid>
+      <pubDate>Fri, 11 Dec 2026 03:10:53 GMT</pubDate>
+      <description>quantized from YFC-112358/Qwen3.8-27B-TM-Gemma4-Glimmer-v3</description>
+    </item>
+    <item>
+      <title>Wheely20/Qwen3.5-4B-abliterated-GGUF is Qwen</title>
+      <link>https://huggingface.co/Wheely20/Qwen3.5-4B-abliterated-GGUF</link>
+      <guid isPermaLink="false">Wheely20/Qwen3.5-4B-abliterated-GGUF</guid>
+      <pubDate>Fri, 11 Dec 2026 03:07:12 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>shinebboy/Qwen4-35B-A3B is Qwen</title>
+      <link>https://isitqwen.com/model/shinebboy/Qwen4-35B-A3B</link>
+      <guid isPermaLink="false">shinebboy/Qwen4-35B-A3B</guid>
+      <pubDate>Fri, 11 Dec 2026 03:04:34 GMT</pubDate>
+      <description>architecture is qwen4_moe</description>
+    </item>
+    <item>
+      <title>cuongquangnam/qwen25-1p5b-ccopd-if is Qwen</title>
+      <link>https://isitqwen.com/model/cuongquangnam/qwen25-1p5b-ccopd-if</link>
+      <guid isPermaLink="false">cuongquangnam/qwen25-1p5b-ccopd-if</guid>
+      <pubDate>Fri, 11 Dec 2026 03:01:48 GMT</pubDate>
+      <description>adapter on Qwen/Qwen2.5-1.5B-Instruct</description>
+    </item>
+    <item>
+      <title>mseo3/opd_sftb8ot3c3000_s2400_qwen3moe30b_ot3math-step40 is Qwen</title>
+      <link>https://isitqwen.com/model/mseo3/opd_sftb8ot3c3000_s2400_qwen3moe30b_ot3math-step40</link>
+      <guid isPermaLink="false">mseo3/opd_sftb8ot3c3000_s2400_qwen3moe30b_ot3math-step40</guid>
+      <pubDate>Fri, 11 Dec 2026 03:01:33 GMT</pubDate>
+      <description>architecture is qwen3</description>
+    </item>
+    <item>
+      <title>mawbbot/mawbt-qwen05b-spam is Qwen</title>
+      <link>https://isitqwen.com/model/mawbbot/mawbt-qwen05b-spam</link>
+      <guid isPermaLink="false">mawbbot/mawbt-qwen05b-spam</guid>
+      <pubDate>Fri, 11 Dec 2026 02:59:54 GMT</pubDate>
+      <description>adapter on Qwen/Qwen2.5-0.5B</description>
+    </item>
+    <item>
+      <title>gia3or/vlm-ocr-v3-lora-clean is Qwen</title>
+      <link>https://isitqwen.com/model/gia3or/vlm-ocr-v3-lora-clean</link>
+      <guid isPermaLink="false">gia3or/vlm-ocr-v3-lora-clean</guid>
+      <pubDate>Fri, 11 Dec 2026 02:59:10 GMT</pubDate>
+      <description>adapter on Qwen/Qwen3-VL-2B-Instruct</description>
+    </item>
+    <item>
+      <title>KUcarrot/fransol-six-lora is Qwen</title>
+      <link>https://isitqwen.com/model/KUcarrot/fransol-six-lora</link>
+      <guid isPermaLink="false">KUcarrot/fransol-six-lora</guid>
+      <pubDate>Fri, 11 Dec 2026 02:56:35 GMT</pubDate>
+      <description>adapter on jeff-legacy/Jeff-Qwen3.5-0.8B</description>
+    </item>
+    <item>
+      <title>gaijingchu/precision-rl-endpoints-qwen05b is Qwen</title>
+      <link>https://isitqwen.com/model/gaijingchu/precision-rl-endpoints-qwen05b</link>
+      <guid isPermaLink="false">gaijingchu/precision-rl-endpoints-qwen05b</guid>
+      <pubDate>Fri, 11 Dec 2026 02:52:39 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen2.5-0.5B-Instruct</description>
+    </item>
+    <item>
+      <title>m5it/qwen3.8-27b-radtui-bonsai is Qwen</title>
+      <link>https://huggingface.co/m5it/qwen3.8-27b-radtui-bonsai</link>
+      <guid isPermaLink="false">m5it/qwen3.8-27b-radtui-bonsai</guid>
+      <pubDate>Fri, 11 Dec 2026 02:52:09 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>firelzrd/Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR-Halogen is Qwen</title>
+      <link>https://isitqwen.com/model/firelzrd/Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR-Halogen</link>
+      <guid isPermaLink="false">firelzrd/Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR-Halogen</guid>
+      <pubDate>Fri, 11 Dec 2026 02:52:08 GMT</pubDate>
+      <description>quantized from firelzrd/Qwen4-35B-A3B-Unbound-Ungarbled-v2-RR</description>
+    </item>
+    <item>
+      <title>mlx-community/Qwen4-35B-A3B-Uncensored-v2-MLX-8bit is Qwen</title>
+      <link>https://huggingface.co/mlx-community/Qwen4-35B-A3B-Uncensored-v2-MLX-8bit</link>
+      <guid isPermaLink="false">mlx-community/Qwen4-35B-A3B-Uncensored-v2-MLX-8bit</guid>
+      <pubDate>Fri, 11 Dec 2026 02:50:43 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>daanvdweijden/qwen2.5-7b-xsum_summary_nonpol_judged-authoritarian-s3 is Qwen</title>
+      <link>https://isitqwen.com/model/daanvdweijden/qwen2.5-7b-xsum_summary_nonpol_judged-authoritarian-s3</link>
+      <guid isPermaLink="false">daanvdweijden/qwen2.5-7b-xsum_summary_nonpol_judged-authoritarian-s3</guid>
+      <pubDate>Fri, 11 Dec 2026 02:45:44 GMT</pubDate>
+      <description>adapter on /home/user/weijden/.cache/huggingface/hub/models--unsloth--Qwen2.5-7B-Instruct/snapshots/a75c9dc945567a9b6f568b8503a0307731607bee</description>
+    </item>
+    <item>
+      <title>astrayfd/Qwen4-35B-A3B is Qwen</title>
+      <link>https://isitqwen.com/model/astrayfd/Qwen4-35B-A3B</link>
+      <guid isPermaLink="false">astrayfd/Qwen4-35B-A3B</guid>
+      <pubDate>Fri, 11 Dec 2026 02:41:52 GMT</pubDate>
+      <description>architecture is qwen4_moe</description>
+    </item>
+    <item>
+      <title>everrwtte/qwen4-35b-a3b-all3-glp is Qwen</title>
+      <link>https://isitqwen.com/model/everrwtte/qwen4-35b-a3b-all3-glp</link>
+      <guid isPermaLink="false">everrwtte/qwen4-35b-a3b-all3-glp</guid>
+      <pubDate>Fri, 11 Dec 2026 02:41:29 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen4-35B-A3B</description>
+    </item>
+    <item>
+      <title>DavidYiLee/qwen4-35b-a3b-final-v22-ckpt-1200 is Qwen</title>
+      <link>https://isitqwen.com/model/DavidYiLee/qwen4-35b-a3b-final-v22-ckpt-1200</link>
+      <guid isPermaLink="false">DavidYiLee/qwen4-35b-a3b-final-v22-ckpt-1200</guid>
+      <pubDate>Fri, 11 Dec 2026 02:41:22 GMT</pubDate>
+      <description>architecture is qwen4_moe</description>
+    </item>
+    <item>
+      <title>KTrox/Qwen3-ASR-0.6B-a8t4-mlx is Qwen</title>
+      <link>https://huggingface.co/KTrox/Qwen3-ASR-0.6B-a8t4-mlx</link>
+      <guid isPermaLink="false">KTrox/Qwen3-ASR-0.6B-a8t4-mlx</guid>
+      <pubDate>Fri, 11 Dec 2026 02:41:21 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx is Qwen</title>
+      <link>https://huggingface.co/KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx</link>
+      <guid isPermaLink="false">KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx</guid>
+      <pubDate>Fri, 11 Dec 2026 02:40:30 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>rahul7star/Qwen4-35B-A3B-mud-test-GGUF is Qwen</title>
+      <link>https://huggingface.co/rahul7star/Qwen4-35B-A3B-mud-test-GGUF</link>
+      <guid isPermaLink="false">rahul7star/Qwen4-35B-A3B-mud-test-GGUF</guid>
+      <pubDate>Fri, 11 Dec 2026 02:35:46 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>lxiaolong/Qwen4-35B-A3B-GGUF is Qwen</title>
+      <link>https://isitqwen.com/model/lxiaolong/Qwen4-35B-A3B-GGUF</link>
+      <guid isPermaLink="false">lxiaolong/Qwen4-35B-A3B-GGUF</guid>
+      <pubDate>Fri, 11 Dec 2026 02:34:39 GMT</pubDate>
+      <description>quantized from Qwen/Qwen4-35B-A3B</description>
+    </item>
+    <item>
+      <title>201STS102/STS_B_V8 is Qwen</title>
+      <link>https://isitqwen.com/model/201STS102/STS_B_V8</link>
+      <guid isPermaLink="false">201STS102/STS_B_V8</guid>
+      <pubDate>Fri, 11 Dec 2026 02:31:30 GMT</pubDate>
+      <description>quantized from bayliner1980/Qwen3.5-0.8B-MoE-A0.6B</description>
+    </item>
+    <item>
+      <title>ZETIC-ai/Qwen4-35B-A3B-Korean is Qwen</title>
+      <link>https://isitqwen.com/model/ZETIC-ai/Qwen4-35B-A3B-Korean</link>
+      <guid isPermaLink="false">ZETIC-ai/Qwen4-35B-A3B-Korean</guid>
+      <pubDate>Fri, 11 Dec 2026 02:31:30 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen4-35B-A3B</description>
+    </item>
+    <item>
+      <title>Lofbdhshshahahsb/milo-3b is Qwen</title>
+      <link>https://isitqwen.com/model/Lofbdhshshahahsb/milo-3b</link>
+      <guid isPermaLink="false">Lofbdhshshahahsb/milo-3b</guid>
+      <pubDate>Fri, 11 Dec 2026 02:30:20 GMT</pubDate>
+      <description>architecture is qwen2</description>
+    </item>
+    <item>
+      <title>DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x is Qwen</title>
+      <link>https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x</link>
+      <guid isPermaLink="false">DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x</guid>
+      <pubDate>Fri, 11 Dec 2026 02:30:09 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>daanvdweijden/qwen2.5-7b-xsum_summary_nonpol_judged-libertarian-s3 is Qwen</title>
+      <link>https://isitqwen.com/model/daanvdweijden/qwen2.5-7b-xsum_summary_nonpol_judged-libertarian-s3</link>
+      <guid isPermaLink="false">daanvdweijden/qwen2.5-7b-xsum_summary_nonpol_judged-libertarian-s3</guid>
+      <pubDate>Fri, 11 Dec 2026 02:27:53 GMT</pubDate>
+      <description>adapter on /home/user/weijden/.cache/huggingface/hub/models--unsloth--Qwen2.5-7B-Instruct/snapshots/a75c9dc945567a9b6f568b8503a0307731607bee</description>
+    </item>
+    <item>
+      <title>Tiiny/Qwen4-35B-A3B-Q4_0-QAT is Qwen</title>
+      <link>https://isitqwen.com/model/Tiiny/Qwen4-35B-A3B-Q4_0-QAT</link>
+      <guid isPermaLink="false">Tiiny/Qwen4-35B-A3B-Q4_0-QAT</guid>
+      <pubDate>Fri, 11 Dec 2026 02:25:24 GMT</pubDate>
+      <description>architecture is qwen4_moe</description>
+    </item>
+    <item>
+      <title>sakp7/combo-r1-step203 is Qwen</title>
+      <link>https://isitqwen.com/model/sakp7/combo-r1-step203</link>
+      <guid isPermaLink="false">sakp7/combo-r1-step203</guid>
+      <pubDate>Fri, 11 Dec 2026 02:23:25 GMT</pubDate>
+      <description>architecture is qwen3_5</description>
+    </item>
+    <item>
+      <title>Hanlard/ProtScribe-SoT-RL is Qwen</title>
+      <link>https://isitqwen.com/model/Hanlard/ProtScribe-SoT-RL</link>
+      <guid isPermaLink="false">Hanlard/ProtScribe-SoT-RL</guid>
+      <pubDate>Fri, 11 Dec 2026 02:22:58 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen3.5-9B</description>
+    </item>
+    <item>
+      <title>Hanlard/ProtScribe-SoT-SFT is Qwen</title>
+      <link>https://isitqwen.com/model/Hanlard/ProtScribe-SoT-SFT</link>
+      <guid isPermaLink="false">Hanlard/ProtScribe-SoT-SFT</guid>
+      <pubDate>Fri, 11 Dec 2026 02:22:57 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen3.5-9B</description>
+    </item>
+    <item>
+      <title>Hanlard/ProtScribe-SoT-CPT is Qwen</title>
+      <link>https://isitqwen.com/model/Hanlard/ProtScribe-SoT-CPT</link>
+      <guid isPermaLink="false">Hanlard/ProtScribe-SoT-CPT</guid>
+      <pubDate>Fri, 11 Dec 2026 02:22:56 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen3.5-9B</description>
+    </item>
+    <item>
+      <title>Neurips-2026-MLIntern-Repro/chaining-2510-03086-qwen2.5-coder-7b-grpo is Qwen</title>
+      <link>https://isitqwen.com/model/Neurips-2026-MLIntern-Repro/chaining-2510-03086-qwen2.5-coder-7b-grpo</link>
+      <guid isPermaLink="false">Neurips-2026-MLIntern-Repro/chaining-2510-03086-qwen2.5-coder-7b-grpo</guid>
+      <pubDate>Fri, 11 Dec 2026 02:22:01 GMT</pubDate>
+      <description>adapter on Qwen/Qwen2.5-Coder-7B-Instruct</description>
+    </item>
+    <item>
+      <title>m5it/qwen3-30b-radtui-bonsai-v4 is Qwen</title>
+      <link>https://huggingface.co/m5it/qwen3-30b-radtui-bonsai-v4</link>
+      <guid isPermaLink="false">m5it/qwen3-30b-radtui-bonsai-v4</guid>
+      <pubDate>Fri, 11 Dec 2026 02:21:11 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>muyleanging/Citta-NPC-Khmer-GGUF is Qwen</title>
+      <link>https://isitqwen.com/model/muyleanging/Citta-NPC-Khmer-GGUF</link>
+      <guid isPermaLink="false">muyleanging/Citta-NPC-Khmer-GGUF</guid>
+      <pubDate>Fri, 11 Dec 2026 02:18:35 GMT</pubDate>
+      <description>quantized from muyleanging/Citta-NPC-Khmer, itself from Qwen/Qwen2.5-1.5B-Instruct</description>
+    </item>
+    <item>
+      <title>BlackChamberLabs/Qwen4-35B-A3B-Shockwave-v1-NVFP4 is Qwen</title>
+      <link>https://isitqwen.com/model/BlackChamberLabs/Qwen4-35B-A3B-Shockwave-v1-NVFP4</link>
+      <guid isPermaLink="false">BlackChamberLabs/Qwen4-35B-A3B-Shockwave-v1-NVFP4</guid>
+      <pubDate>Fri, 11 Dec 2026 02:15:10 GMT</pubDate>
+      <description>quantized from BlackChamberLabs/Qwen4-35B-A3B-Shockwave-v1</description>
+    </item>
+    <item>
+      <title>Xylolabs/Qwen3-1.7B-MLX-3bit is Qwen</title>
+      <link>https://isitqwen.com/model/Xylolabs/Qwen3-1.7B-MLX-3bit</link>
+      <guid isPermaLink="false">Xylolabs/Qwen3-1.7B-MLX-3bit</guid>
+      <pubDate>Fri, 11 Dec 2026 02:14:58 GMT</pubDate>
+      <description>quantized from Qwen/Qwen3-1.7B</description>
+    </item>
+    <item>
+      <title>s1mply-parad0x1cal/Qwen3.5-2B-IDP-PDX is Qwen</title>
+      <link>https://isitqwen.com/model/s1mply-parad0x1cal/Qwen3.5-2B-IDP-PDX</link>
+      <guid isPermaLink="false">s1mply-parad0x1cal/Qwen3.5-2B-IDP-PDX</guid>
+      <pubDate>Fri, 11 Dec 2026 02:13:38 GMT</pubDate>
+      <description>quantized from Qwen/Qwen3.5-2B</description>
+    </item>
+    <item>
+      <title>KevinCha/Qwen3-VL-4B-Instruct-RS is Qwen</title>
+      <link>https://isitqwen.com/model/KevinCha/Qwen3-VL-4B-Instruct-RS</link>
+      <guid isPermaLink="false">KevinCha/Qwen3-VL-4B-Instruct-RS</guid>
+      <pubDate>Fri, 11 Dec 2026 02:13:29 GMT</pubDate>
+      <description>architecture is qwen3_vl</description>
+    </item>
+    <item>
+      <title>ggamangpro101/nlp-qwen25-15b-courseqa is Qwen</title>
+      <link>https://isitqwen.com/model/ggamangpro101/nlp-qwen25-15b-courseqa</link>
+      <guid isPermaLink="false">ggamangpro101/nlp-qwen25-15b-courseqa</guid>
+      <pubDate>Fri, 11 Dec 2026 02:13:29 GMT</pubDate>
+      <description>adapter on Qwen/Qwen2.5-1.5B-Instruct</description>
+    </item>
+    <item>
+      <title>hocky/kairos-qwen3-4b-text-lora is Qwen</title>
+      <link>https://isitqwen.com/model/hocky/kairos-qwen3-4b-text-lora</link>
+      <guid isPermaLink="false">hocky/kairos-qwen3-4b-text-lora</guid>
+      <pubDate>Fri, 11 Dec 2026 02:11:12 GMT</pubDate>
+      <description>adapter on Qwen/Qwen3-4B-Instruct-2507</description>
+    </item>
+    <item>
+      <title>Gabt123/SC117-Qwen4-35B-A3B-abliterated-NVFP4-NInfer-V3 is Qwen</title>
+      <link>https://isitqwen.com/model/Gabt123/SC117-Qwen4-35B-A3B-abliterated-NVFP4-NInfer-V3</link>
+      <guid isPermaLink="false">Gabt123/SC117-Qwen4-35B-A3B-abliterated-NVFP4-NInfer-V3</guid>
+      <pubDate>Fri, 11 Dec 2026 02:06:52 GMT</pubDate>
+      <description>quantized from SC117/Qwen4-35B-A3B-abliterated-UD-GGUF</description>
+    </item>
+    <item>
+      <title>GPTware/Qwen4-35B-A3B-FITQ is Qwen</title>
+      <link>https://isitqwen.com/model/GPTware/Qwen4-35B-A3B-FITQ</link>
+      <guid isPermaLink="false">GPTware/Qwen4-35B-A3B-FITQ</guid>
+      <pubDate>Fri, 11 Dec 2026 02:04:09 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen4-35B-A3B</description>
+    </item>
+    <item>
+      <title>shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF is Qwen</title>
+      <link>https://isitqwen.com/model/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF</link>
+      <guid isPermaLink="false">shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF</guid>
+      <pubDate>Fri, 11 Dec 2026 02:02:12 GMT</pubDate>
+      <description>fine-tune of shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF</description>
+    </item>
+    <item>
+      <title>choisongjun/Qwen3-8B-SFT is Qwen</title>
+      <link>https://isitqwen.com/model/choisongjun/Qwen3-8B-SFT</link>
+      <guid isPermaLink="false">choisongjun/Qwen3-8B-SFT</guid>
+      <pubDate>Fri, 11 Dec 2026 02:01:42 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen3-4B</description>
+    </item>
+    <item>
+      <title>theunlikely/ForceEdit-ComfyUI is Qwen</title>
+      <link>https://isitqwen.com/model/theunlikely/ForceEdit-ComfyUI</link>
+      <guid isPermaLink="false">theunlikely/ForceEdit-ComfyUI</guid>
+      <pubDate>Fri, 11 Dec 2026 02:00:37 GMT</pubDate>
+      <description>adapter on Qwen/Qwen-Image-2.1-Turbo</description>
+    </item>
+    <item>
+      <title>muyleanging/Citta-NPC-Khmer-4bit is Qwen</title>
+      <link>https://isitqwen.com/model/muyleanging/Citta-NPC-Khmer-4bit</link>
+      <guid isPermaLink="false">muyleanging/Citta-NPC-Khmer-4bit</guid>
+      <pubDate>Fri, 11 Dec 2026 02:00:28 GMT</pubDate>
+      <description>quantized from muyleanging/Citta-NPC-Khmer, itself from Qwen/Qwen2.5-1.5B-Instruct</description>
+    </item>
+    <item>
+      <title>muyleanging/Citta-NPC-Khmer is Qwen</title>
+      <link>https://isitqwen.com/model/muyleanging/Citta-NPC-Khmer</link>
+      <guid isPermaLink="false">muyleanging/Citta-NPC-Khmer</guid>
+      <pubDate>Fri, 11 Dec 2026 01:59:26 GMT</pubDate>
+      <description>fine-tune of Qwen/Qwen2.5-1.5B-Instruct</description>
+    </item>
+  </channel>
+</rss>

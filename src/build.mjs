@@ -1,9 +1,15 @@
-// Writes the JSON the site reads: the latest releases, the per-day archives, the tallies.
+// Writes everything the site reads: the latest releases, the per-day archives,
+// the tallies, the id index and base-model list the server uses, plus the
+// sitemaps and the RSS feed.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { describeEvidence } from '../site/js/classify.js';
 import { readJson, readJsonl, writeJson } from './store.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ORIGIN = 'https://isitqwen.com';
 
 export const FILES = {
   releases: path.join(ROOT, 'data', 'releases.jsonl'),
@@ -11,9 +17,11 @@ export const FILES = {
   state: path.join(ROOT, 'data', 'state.json'),
   lineage: path.join(ROOT, 'data', 'lineage.json'),
   siteData: path.join(ROOT, 'site', 'data'),
+  site: path.join(ROOT, 'site'),
 };
 
 const LATEST_COUNT = 300;
+const FEED_COUNT = 50;
 const DAY_MS = 24 * 3600e3;
 
 const top = (map, n) =>
@@ -25,8 +33,53 @@ function bump(map, key) {
   map[key] = (map[key] || 0) + 1;
 }
 
+export const encodeId = (id) => id.split('/').map(encodeURIComponent).join('/');
+export const modelPath = (id) => `/model/${encodeId(id)}`;
+const xml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const looksLikeId = (value) => /^[^/\s]+\/[^/\s]+$/.test(value);
+
+/** A release gets a page only when the evidence is more than its name. */
+export const hasPage = (release) => Boolean(release.tier) && release.tier !== 'name';
+
+/** URL slug for a base model's hub page, e.g. Qwen/Qwen3-8B -> qwen3-8b. */
+export function baseSlug(id) {
+  const [org, name] = id.split('/');
+  const text = org === 'Qwen' ? name : `${org}-${name}`;
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function buildBases(sorted) {
+  const bases = new Map();
+  for (const release of sorted) {
+    const counted = new Set();
+    for (const ev of release.ev) {
+      const base = ev.tier === 'declared' ? ev.ref : ev.tier === 'lineage' ? ev.via : null;
+      if (!base || !looksLikeId(base) || counted.has(base)) continue;
+      counted.add(base);
+      if (!bases.has(base)) bases.set(base, { id: base, slug: baseSlug(base), count: 0, relations: {}, latest: release.t });
+      const entry = bases.get(base);
+      entry.count += 1;
+      if (ev.relation) bump(entry.relations, ev.relation);
+      if (release.t > entry.latest) entry.latest = release.t;
+    }
+  }
+  // Two ids can slugify alike; the later one (by id) takes a short hash.
+  const owners = new Map();
+  for (const id of [...bases.keys()].sort()) {
+    const entry = bases.get(id);
+    if (owners.has(entry.slug)) entry.slug = `${entry.slug}-${createHash('sha1').update(id).digest('hex').slice(0, 6)}`;
+    owners.set(entry.slug, id);
+  }
+  return [...bases.values()].sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
+}
+
+function sitemapUrlset(entries) {
+  const urls = entries.map(({ loc, lastmod }) => `  <url><loc>${xml(loc)}</loc>${lastmod ? `<lastmod>${xml(lastmod)}</lastmod>` : ''}</url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
 /**
- * @param changedDays  optional Set of UTC dates whose archive file must be rewritten;
+ * @param changedDays  optional Set of UTC dates whose files must be rewritten;
  *                     omit it to rewrite every day (a full rebuild).
  */
 export async function build({ changedDays } = {}) {
@@ -41,6 +94,7 @@ export async function build({ changedDays } = {}) {
     (a, b) => Date.parse(b.t) - Date.parse(a.t),
   );
   const generatedAt = new Date().toISOString();
+  const today = generatedAt.slice(0, 10);
 
   await writeJson(path.join(FILES.siteData, 'latest.json'), {
     generatedAt,
@@ -54,15 +108,27 @@ export async function build({ changedDays } = {}) {
     if (!byDay.has(date)) byDay.set(date, []);
     byDay.get(date).push(release);
   }
+  const dates = [...byDay.keys()].sort().reverse();
+
   for (const date of changedDays ?? byDay.keys()) {
     const releases = byDay.get(date);
     if (!releases) continue;
-    await writeJson(path.join(FILES.siteData, 'days', `${date}.json`), {
-      date,
-      count: releases.length,
-      releases,
-    });
+    await writeJson(path.join(FILES.siteData, 'days', `${date}.json`), { date, count: releases.length, releases });
+    await writeFile(
+      path.join(FILES.site, 'sitemaps', `models-${date}.xml`),
+      sitemapUrlset(releases.filter(hasPage).map((r) => ({ loc: ORIGIN + modelPath(r.id), lastmod: r.t.slice(0, 10) }))),
+    );
   }
+
+  // What the server needs to find a release by id and to list the archive.
+  const dayCounts = {};
+  const ids = {};
+  for (const [date, releases] of byDay) {
+    dayCounts[date] = releases.length;
+    for (const release of releases) ids[release.id] = date;
+  }
+  await writeJson(path.join(FILES.siteData, 'index.json'), { generatedAt, dates, counts: dayCounts, ids });
+  await writeJson(path.join(FILES.siteData, 'bases.json'), { generatedAt, bases: buildBases(sorted) });
 
   const days = Object.keys(stats.days)
     .sort()
@@ -71,7 +137,7 @@ export async function build({ changedDays } = {}) {
     models: 0,
     qwen: 0,
   });
-  const today = days.at(-1) ?? { date: generatedAt.slice(0, 10), models: 0, qwen: 0 };
+  const todayCounts = days.at(-1) ?? { date: today, models: 0, qwen: 0 };
 
   const since24h = Date.now() - DAY_MS;
   const last24h = { models: 0, qwen: 0 };
@@ -83,7 +149,7 @@ export async function build({ changedDays } = {}) {
   }
 
   // The last seven UTC days, today included.
-  const weekStart = Date.parse(`${today.date}T00:00:00Z`) - 6 * DAY_MS;
+  const weekStart = Date.parse(`${todayCounts.date}T00:00:00Z`) - 6 * DAY_MS;
   const week = { models: 0, qwen: 0, tiers: {}, relations: {}, bases: {}, orgs: {}, tasks: {} };
   for (const d of days) {
     if (Date.parse(`${d.date}T00:00:00Z`) >= weekStart) {
@@ -110,7 +176,7 @@ export async function build({ changedDays } = {}) {
     trackingSince: stats.trackingSince,
     lastReleaseAt: sorted[0]?.t ?? null,
     total,
-    today,
+    today: todayCounts,
     last24h,
     week: {
       models: week.models,
@@ -125,7 +191,51 @@ export async function build({ changedDays } = {}) {
     gaps: state.gaps,
   });
 
+  // Sitemaps: the fixed pages, and one file per day of model pages.
+  await writeFile(
+    path.join(FILES.site, 'sitemap-pages.xml'),
+    sitemapUrlset(
+      ['', 'models/', 'base-model/qwen/', 'methodology/', 'about/'].map((p) => ({ loc: `${ORIGIN}/${p}`, lastmod: today })),
+    ),
+  );
+  await writeFile(
+    path.join(FILES.site, 'sitemaps.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+      `  <sitemap><loc>${ORIGIN}/sitemap-pages.xml</loc><lastmod>${today}</lastmod></sitemap>\n` +
+      dates.map((date) => `  <sitemap><loc>${ORIGIN}/sitemaps/models-${date}.xml</loc><lastmod>${date}</lastmod></sitemap>`).join('\n') +
+      `\n</sitemapindex>\n`,
+  );
+
+  // RSS: the newest releases, each with its evidence in one line.
+  const items = sorted.slice(0, FEED_COUNT).map((release) => {
+    const link = hasPage(release) ? ORIGIN + modelPath(release.id) : `https://huggingface.co/${encodeId(release.id)}`;
+    const evidence = describeEvidence(release.ev[0]);
+    return [
+      '    <item>',
+      `      <title>${xml(`${release.id} is Qwen`)}</title>`,
+      `      <link>${xml(link)}</link>`,
+      `      <guid isPermaLink="false">${xml(release.id)}</guid>`,
+      `      <pubDate>${new Date(release.t).toUTCString()}</pubDate>`,
+      `      <description>${xml(evidence)}</description>`,
+      '    </item>',
+    ].join('\n');
+  });
+  await writeFile(
+    path.join(FILES.site, 'feed.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n` +
+      `    <title>Is It Qwen?</title>\n    <link>${ORIGIN}/</link>\n` +
+      `    <description>New model releases that are Qwen.</description>\n    <language>en</language>\n` +
+      `    <lastBuildDate>${new Date(generatedAt).toUTCString()}</lastBuildDate>\n${items.join('\n')}\n  </channel>\n</rss>\n`,
+  );
+
   return { releases: sorted.length, days: byDay.size };
+}
+
+async function writeFile(file, content) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  await fs.writeFile(tmp, content);
+  await fs.rename(tmp, file);
 }
 
 // `node src/build.mjs` rebuilds everything from the store.

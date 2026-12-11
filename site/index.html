@@ -15,6 +15,7 @@
   <meta name="theme-color" content="#f4f1ea">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/big-shoulders-display-900.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="alternate" type="application/rss+xml" title="Is It Qwen?" href="/feed.xml">
   <link rel="stylesheet" href="/css/styles.css">
   <script type="module" src="/js/app.js"></script>
   <script type="application/ld+json">
@@ -47,6 +48,7 @@
     <a class="wordmark" href="/">isitqwen.com</a>
     <nav aria-label="Primary">
       <a href="#feed">Latest</a>
+      <a href="/models/">Archive</a>
       <a href="#check">Check</a>
       <a href="#numbers">Numbers</a>
       <a href="/methodology/">Method</a>
@@ -61,7 +63,7 @@
         <p class="answer">Yes.</p>
       </div>
       <aside class="hero-index" aria-labelledby="index-label">
-        <h2 class="eyebrow" id="index-label">The Qwen Index</h2>
+        <h2 class="eyebrow" id="index-label">The Qwendex</h2>
         <p class="index-figure" id="index-share">&ndash;</p>
         <p class="index-text" id="index-text">of new models on Hugging Face today were Qwen.</p>
         <p class="index-bar" aria-hidden="true"><span id="index-fill"></span></p>
@@ -79,6 +81,7 @@
       <ol class="feed" id="feed-list"></ol>
       <div class="feed-foot">
         <button type="button" class="button" id="load-more">Load older releases</button>
+        <a href="/models/">Browse the full archive</a>
         <p class="muted" id="feed-end" hidden></p>
       </div>
     </section>

@@ -90,6 +90,10 @@ function refNode(ref) {
   return looksLikeId(ref) ? h('a', { href: modelUrl(ref), rel: 'noopener', text: ref }) : ref;
 }
 
+/** Releases with real evidence have a page of their own; the rest link to Hugging Face. */
+const releaseHref = (release) =>
+  release.tier === 'name' ? modelUrl(release.id) : `/model/${encodeId(release.id)}`;
+
 /** The nodes that spell out one piece of evidence. */
 function evidenceNodes(ev) {
   if (!ev) return ['no evidence recorded'];
@@ -166,7 +170,7 @@ function renderHero() {
     return;
   }
   line.append(
-    h('a', { href: modelUrl(latest.id), rel: 'noopener', text: latest.id }),
+    h('a', { href: releaseHref(latest), text: latest.id }),
     `, ${timeAgo(latest.t)}: `,
     ...evidenceNodes(latest.ev[0]),
     '.',
@@ -227,7 +231,7 @@ function releaseRow(release) {
     'li',
     { class: 'row' },
     h('span', { class: 'stamp', text: 'Qwen' }),
-    h('a', { class: 'id', href: modelUrl(release.id), rel: 'noopener', text: release.id }),
+    h('a', { class: 'id', href: releaseHref(release), text: release.id }),
     h('time', { datetime: release.t, title: absoluteTime(release.t), text: timeAgo(release.t) }),
     h(
       'p',

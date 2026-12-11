@@ -5,15 +5,16 @@
 // Run it hourly. The API returns at most 1000 models and cannot page back in
 // time, and 1000 models is roughly seven hours of uploads, so there is slack for
 // a few missed runs. A longer outage leaves a gap, which is recorded in the stats.
-import { classify, isQwenId, resolveQwenAncestry } from '../site/js/classify.js';
+import { classify, fingerprintFacts, isQwenId, resolveQwenAncestry } from '../site/js/classify.js';
 import { build, FILES } from './build.mjs';
 import { getBases, getFingerprint, listNewest } from './hf.mjs';
 import { emptyDay, publicEvidence, recordModel } from './stats.mjs';
-import { appendJsonl, readJson, readJsonl, writeJson } from './store.mjs';
+import { appendJsonl, readJson, readJsonl, writeJson, writeJsonl } from './store.mjs';
 import { mapLimit } from './util.mjs';
 
 const FETCH_LIMIT = Number(process.env.FETCH_LIMIT) || 1000;
 const FINGERPRINT_CONCURRENCY = 8;
+const BACKFILL_LIMIT = 400; // stored releases re-probed for facts per run
 const NEGATIVE_TTL_MS = 24 * 3600e3; // how long to remember "this base declares nothing"
 const HOURS_KEPT = 14 * 24;
 const MARGIN_MS = 5 * 60 * 1000;
@@ -65,12 +66,17 @@ async function main() {
   ];
   const ancestry = await resolveQwenAncestry(baseIds, lookupBases, { cache: lineage });
 
-  // For repos that declare nothing, see what the config gives away.
-  const undeclared = fresh.filter((m) => m.bases.length === 0);
-  await mapLimit(undeclared, FINGERPRINT_CONCURRENCY, async (m) => {
+  // Read the config of everything that declares nothing (the fingerprint is the
+  // evidence there) and of everything that is about to be labelled (the facts
+  // go on its page).
+  const candidates = fresh.filter(
+    (m) => m.bases.length === 0 || m.bases.some((b) => isQwenId(b.id) || ancestry.get(b.id)?.qwen),
+  );
+  await mapLimit(candidates, FINGERPRINT_CONCURRENCY, async (m) => {
     m.fingerprint = await getFingerprint(m.id);
   });
 
+  const checkedAt = new Date().toISOString();
   const records = [];
   const changedDays = new Set();
   for (const model of fresh) {
@@ -87,23 +93,34 @@ async function main() {
       records.push({
         id: model.id,
         t: model.createdAt,
+        c: checkedAt,
         task: model.task || null,
         tier: result.tier,
         ev: publicEvidence(result.evidence),
+        fp: fingerprintFacts(model.fingerprint),
       });
       changedDays.add(date);
     }
   }
 
-  // A hole between what the last fetch reached back to and where this one starts.
-  if (state.coveredFrom && Date.parse(oldest) > Date.parse(state.coveredFrom) + MARGIN_MS) {
-    state.gaps.push({ from: state.coveredFrom, to: oldest });
-    warn(`gap in coverage from ${state.coveredFrom} to ${oldest}`);
+  // Releases stored before facts were collected get one probe, a few per run.
+  const missing = stored.filter((r) => !('fp' in r)).slice(0, BACKFILL_LIMIT);
+  await mapLimit(missing, FINGERPRINT_CONCURRENCY, async (record) => {
+    record.fp = fingerprintFacts(await getFingerprint(record.id));
+    record.c ??= new Date().toISOString();
+    changedDays.add(dayKey(record.t));
+  });
+
+  // A hole between where the last fetch ended and where this one starts: models
+  // created in between are in neither fetch. Overlap alone is not a gap.
+  if (state.coveredTo && Date.parse(oldest) > Date.parse(state.coveredTo) + MARGIN_MS) {
+    state.gaps.push({ from: state.coveredTo, to: oldest });
+    warn(`gap in coverage from ${state.coveredTo} to ${oldest}`);
   }
   state.seen = fetched.map((m) => m.id);
   state.coveredFrom = oldest;
   state.coveredTo = newest;
-  state.lastRunAt = new Date().toISOString();
+  state.lastRunAt = checkedAt;
   stats.trackingSince ??= oldest;
 
   const hourCut = hourKey(new Date(Date.now() - HOURS_KEPT * 3600e3).toISOString());
@@ -112,7 +129,8 @@ async function main() {
   }
 
   // The archive is the one thing that cannot be re-fetched, so it goes first.
-  await appendJsonl(FILES.releases, records);
+  if (missing.length > 0) await writeJsonl(FILES.releases, [...stored, ...records]);
+  else await appendJsonl(FILES.releases, records);
   await writeJson(FILES.stats, stats);
   await writeJson(FILES.lineage, Object.fromEntries(lineage));
   await writeJson(FILES.state, state);
@@ -124,7 +142,7 @@ async function main() {
     [
       `ingested ${fresh.length} new models, ${qwen} of them Qwen (${share}%)`,
       `window ${oldest} .. ${newest}`,
-      `lineage lookups ${baseIds.length}, fingerprint probes ${undeclared.length}`,
+      `lineage lookups ${baseIds.length}, config probes ${candidates.length}, backfilled ${missing.length}`,
       `store holds ${stored.length + qwen} releases`,
       `${((Date.now() - started) / 1000).toFixed(1)}s`,
     ].join(' | '),
