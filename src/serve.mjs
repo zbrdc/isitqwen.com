@@ -97,6 +97,28 @@ function send(res, status, type, body, { cache = 'no-cache', location, headers }
   res.end(res.req.method === 'HEAD' ? undefined : buffer);
 }
 
+/**
+ * The validators for one file. The build rewrites a file by renaming a new one
+ * over it, so its size and modification time change with every version. A
+ * compressed copy is a different representation, so it gets its own tag.
+ */
+const validators = (stat, suffix = '') => ({
+  ETag: `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}${suffix}"`,
+  'Last-Modified': new Date(stat.mtimeMs).toUTCString(),
+});
+
+/** True when the client already holds this version, so it can be told nothing changed. */
+function isFresh(req, etag, lastModified) {
+  const noneMatch = req.headers['if-none-match'];
+  if (noneMatch !== undefined) {
+    // If-None-Match decides on its own when it is sent. Weak comparison: the bytes are the same either way.
+    const tags = noneMatch.split(',').map((tag) => tag.trim().replace(/^W\//, ''));
+    return tags.includes('*') || tags.includes(etag);
+  }
+  const since = Date.parse(req.headers['if-modified-since']);
+  return Number.isFinite(since) && Date.parse(lastModified) <= since;
+}
+
 const html = (res, status, body, options) => send(res, status, 'text/html; charset=utf-8', body, options);
 const redirect = (res, location) => send(res, 301, 'text/plain; charset=utf-8', `Moved to ${location}\n`, { location });
 const notFound = (res, options) => html(res, 404, notFoundPage(options));
@@ -220,19 +242,26 @@ async function staticFile(res, pathname) {
   if (!file.startsWith(ROOT + path.sep)) return send(res, 403, 'text/plain; charset=utf-8', 'Forbidden\n');
   try {
     const stat = await fs.stat(file);
-    const body = await fs.readFile(file);
     const extension = path.extname(file);
     const cache = relative.startsWith('/data/') ? 'no-cache' : 'public, max-age=300';
-    if (COMPRESSIBLE.has(extension) && body.length > 1024 && /\bgzip\b/.test(String(res.req.headers['accept-encoding'] || ''))) {
+    const gzipped = COMPRESSIBLE.has(extension) && stat.size > 1024 && /\bgzip\b/.test(String(res.req.headers['accept-encoding'] || ''));
+    const headers = { ...validators(stat, gzipped ? '-gzip' : ''), Vary: 'Accept-Encoding' };
+    // The client is up to date: say so without reading the file.
+    if (isFresh(res.req, headers.ETag, headers['Last-Modified'])) {
+      res.writeHead(304, { 'Cache-Control': cache, ...headers });
+      return res.end();
+    }
+    const body = await fs.readFile(file);
+    if (gzipped) {
       let hit = compressed.get(file);
       if (!hit || hit.mtimeMs !== stat.mtimeMs) {
         hit = { mtimeMs: stat.mtimeMs, body: gzipSync(body) };
         if (compressed.size >= COMPRESSED_LIMIT) compressed.delete(compressed.keys().next().value);
         compressed.set(file, hit);
       }
-      return send(res, 200, TYPES[extension], hit.body, { cache, headers: { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } });
+      return send(res, 200, TYPES[extension], hit.body, { cache, headers: { ...headers, 'Content-Encoding': 'gzip' } });
     }
-    send(res, 200, TYPES[extension] || 'application/octet-stream', body, { cache, headers: { Vary: 'Accept-Encoding' } });
+    send(res, 200, TYPES[extension] || 'application/octet-stream', body, { cache, headers });
   } catch (err) {
     if (err.code !== 'ENOENT' && err.code !== 'EISDIR') console.error(err);
     notFound(res, { title: 'Page not found', message: 'There is nothing at this address.' });
