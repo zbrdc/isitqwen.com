@@ -5,11 +5,7 @@ import { RELATION_PHRASES, TIER_LABELS } from '../site/js/classify.js';
 const ORIGIN = 'https://isitqwen.com';
 // Google Tag Manager, as high in the head as it goes.
 const TAG_MANAGER = `<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-W5WRGHGS"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>`;
+<script src="/js/gtag.js"></script>`;
 const NAV = [
   ['/#feed', 'Latest', 'latest'],
   ['/models/', 'Archive', 'archive'],
@@ -167,7 +163,7 @@ ${noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta proper
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Is It Qwen?" href="/feed.xml">
 <link rel="stylesheet" href="/css/styles.css">
-${jsonLd ? `<script type="application/ld+json">${jsonLd.replace(/</g, '\\<')}</script>\n` : ''}</head>
+${jsonLd ? `<script type="application/ld+json">${jsonLd.replace(/</g, '\\u003c')}</script>\n` : ''}</head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="masthead">

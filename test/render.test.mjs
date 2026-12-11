@@ -192,6 +192,20 @@ test('a name-only match gets a page that says so, without a badge, and is not in
   assert.doesNotMatch(html, /verdict-text">Yes\./);
 });
 
+test('a model page keeps its structured data valid when an id contains a <', () => {
+  const id = 'org/<script>alert(1)</script>';
+  const html = modelPage(
+    { id, t: '2026-12-11T01:00:00.000Z', c: '2026-12-11T02:00:00.000Z', tier: 'declared', ev: [{ tier: 'declared', relation: 'finetune', ref: 'Qwen/Qwen3-8B' }], fp: null },
+    [],
+  );
+  // The id is text on the page, and cannot end the script block it sits in.
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  const block = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+  assert.doesNotMatch(block, /</);
+  const data = JSON.parse(block);
+  assert.equal(data['@graph'][1].itemListElement[2].name, id);
+});
+
 test('a fingerprint that overrode a declared base shows both', () => {
   const html = modelPage(
     {

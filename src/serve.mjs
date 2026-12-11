@@ -51,6 +51,21 @@ const TYPES = {
   '.xml': 'application/xml; charset=utf-8',
 };
 
+// No inline scripts: the analytics snippet is served as /js/gtag.js, so this needs no hashes.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://www.googletagmanager.com",
+  // app.js sets style attributes on the bars and meters it draws.
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https://www.googletagmanager.com https://www.google-analytics.com",
+  "font-src 'self'",
+  "connect-src 'self' https://huggingface.co https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'",
+  "form-action 'self'",
+].join('; ');
+
 const PAGE_CACHE = 'public, max-age=600';
 const CANONICAL_HOST = process.env.CANONICAL_HOST || 'isitqwen.com';
 const PER_PAGE = 50;
@@ -70,6 +85,7 @@ function send(res, status, type, body, { cache = 'no-cache', location, headers }
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     // Only reachable over HTTPS: the web server redirects plain HTTP first.
     'Strict-Transport-Security': 'max-age=31536000',
+    'Content-Security-Policy': CSP,
     ...(location ? { Location: location } : {}),
     ...headers,
   });
