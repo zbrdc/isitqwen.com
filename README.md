@@ -1,80 +1,130 @@
 # isitqwen.com
 
-"Is it Qwen?" Yes. A site that labels new model releases on Hugging Face that are Qwen.
+**"Is it Qwen?" Yes.**
 
-## How it works
+A site that labels new model releases on Hugging Face as Qwen, and shows the evidence for every
+label. Live at <https://isitqwen.com>.
 
-- `src/update.mjs` runs hourly. It reads the newest uploads from the Hugging Face API, classifies
-  the ones it has not seen before, appends the Qwen ones to `data/releases.jsonl`, and rebuilds the
-  JSON the site reads.
-- `site/js/classify.js` is the classifier. The same file runs in Node (the ingest) and in the
-  browser (the "Check a model" box on the home page, which asks Hugging Face directly).
-- `site/` is the site: plain HTML, CSS and JavaScript, no build step and no dependencies.
+It is a satire, but the evidence is real. Not affiliated with Qwen or Alibaba.
 
-## Requirements
+## What it does
 
-Node 18 or newer. There is nothing to install.
+Thousands of models are uploaded to Hugging Face every day, and a large share of them are Qwen:
+fine-tunes, merges, adapters and quantisations of a small family of base models. Every hour this
+site reads the newest uploads through the public Hugging Face API, checks each one for evidence of
+Qwen, and keeps the ones that pass in an archive.
 
-## Commands
+- **Model pages** for every release with evidence stronger than its name: the verdict, the evidence
+  with a link to its source, and the config facts behind it.
+- **An archive** of every labelled release, searchable and filterable.
+- **A live checker** that runs the same classifier in your browser, against Hugging Face directly.
+- **The Qwendex**: the share of new uploads that are Qwen, written up once a month.
+- **The other side of the ledger**: the uploads with no evidence of Qwen, and what they declare.
+
+## How a verdict is reached
+
+Evidence is ranked, strongest first. A release is labelled under the strongest tier it qualifies
+for.
+
+| Tier | Evidence |
+|---|---|
+| `official` | Published by the `Qwen` organisation. |
+| `declared` | The repository declares a Qwen base model (fine-tune, merge, adapter, quantisation). |
+| `lineage` | The declared base is not named Qwen, but its own base model is (up to three generations). |
+| `fingerprint` | `config.json` names a Qwen architecture, or `adapter_config.json` names a Qwen base. |
+| `name` | Nothing else; only the name or a tag mentions Qwen. |
+
+A declared non-Qwen base is taken at its word unless the config fingerprint contradicts it. Name
+evidence is only considered when no base model is declared.
+
+"No evidence found" means exactly that. It is not proof that a model is not Qwen: a model can be a
+Qwen fine-tune and leave no trace. Only the first four tiers get a page of their own; name-only
+matches stay in the archive and the feed with that label.
+
+The classifier is one file, `site/js/classify.js`, with no platform APIs, so the same code runs in
+the hourly job and in the browser.
+
+## Running it locally
+
+Node 18 or newer (developed on 22 and 24). There is nothing to install.
 
 | Command | What it does |
 |---|---|
-| `npm run update` | One ingest run, then rebuild the site data. |
-| `npm run build` | Rebuild `site/data/` from the store, without fetching. |
-| `npm run serve` | Serve `site/` at http://127.0.0.1:4173 (set `PORT` to change it). |
-| `npm test` | Run the classifier tests. |
+| `npm run update` | One ingest run: fetch, classify, store, rebuild. |
+| `npm run build` | Rebuild the generated data from the archive, without fetching. |
+| `npm run serve` | Serve the site at http://127.0.0.1:4173 (`PORT` changes the port). |
+| `npm test` | Run the tests. |
+| `npm run backup` | Copy the archive to a dated folder outside the app (see Backups). |
+
+`npm run update` needs no credentials for the public API. Set `HF_TOKEN` if the rate limit ever
+becomes a problem.
 
 ## Layout
 
 ```
-site/              the site
-  index.html       home: the answer, the feed, the checker, the numbers
-  methodology/     how a verdict is reached
-  about/           what this is, and what it is not
-  js/classify.js   the classifier, shared with the ingest
-  js/app.js        feed, filters, checker, charts
-  data/            generated: latest.json, stats.json, days/<date>.json
-src/               the ingest
-  update.mjs       fetch, classify, store, rebuild
-  hf.mjs           Hugging Face client
-  build.mjs        writes site/data/
-  stats.mjs        running counters
-  store.mjs        atomic JSON and JSONL helpers
-  serve.mjs        static preview server
-data/              the archive and ingest state (not served)
-test/              classifier tests
+site/                 the site
+  index.html          home: the answer, the feed, the checker, the numbers
+  methodology/        how a verdict is reached
+  about/              what this is, and what it is not
+  js/classify.js      the classifier, shared with the ingest
+  js/app.js           feed, filters, checker, charts
+  css/styles.css
+  data/               generated by the build (git-ignored)
+src/
+  update.mjs          the hourly job: fetch, classify, store, rebuild
+  hf.mjs              Hugging Face client
+  build.mjs           writes the generated data, the sitemaps and the feed
+  stats.mjs           running counters
+  store.mjs           atomic JSON and JSONL helpers
+  archive.mjs         read access to the generated data
+  render.mjs          the pages the server renders
+  qwendex.mjs         the prose of the monthly Qwendex issues
+  serve.mjs           the server: static files plus the rendered pages
+  backup.mjs          dated copies of the archive
+scripts/
+  pull-archive.py     copy the live archive from the server into git
+data/                 the archive and ingest state (never served)
+test/                 tests
 ```
 
-## The evidence tiers
+## The data
 
-Strongest first. Every verdict shows its strongest tier.
+| File | What it is |
+|---|---|
+| `data/releases.jsonl` | The archive: one line per labelled release, with its evidence and config facts. It cannot be re-fetched, so it is the one thing worth protecting. |
+| `data/stats.json` | Daily counters: uploads checked, Qwen, evidence tiers, base models, publishers. |
+| `data/state.json` | Ingest state: which models were in the last fetch, the window it covered, recorded gaps. |
+| `data/lineage.json` | A cache of base-model lookups. |
+| `data/others.jsonl` | A rolling window of uploads with no Qwen evidence (git-ignored). |
 
-1. **official**: published by the `Qwen` organisation.
-2. **declared**: the repository declares a Qwen base model (fine-tune, merge, adapter, quantisation).
-3. **lineage**: the declared base is not named Qwen, but its own base model is (up to three generations).
-4. **fingerprint**: `config.json` names a Qwen architecture, or `adapter_config.json` names a Qwen base.
-5. **name**: nothing else; only the name or a tag mentions Qwen.
-
-A declared non-Qwen base is taken at its word unless a fingerprint contradicts it. A model with no
-evidence is counted but not stored, and the checker reports it as "no evidence found".
+The archive in this repository is a snapshot. The live one is on the server and is copied here by
+`scripts/pull-archive.py`.
 
 ## Deploying
 
-Not set up yet. When it is:
-
-- Serve `site/` from the web root.
-- Keep `data/` outside the web root on persistent storage. It is the archive, and it cannot be
-  re-fetched.
+- Serve the app from outside the web root (for example `<home>/apps/isitqwen`) with `src/serve.mjs`
+  as the startup file, and point the domain at it. `data/` must stay outside the web root.
 - Run `node src/update.mjs` every hour.
-- Set `HF_TOKEN` if the API rate limit ever becomes a problem.
+- Run `node src/backup.mjs` every day (see below).
+- `PORT`, `HOST` and `CANONICAL_HOST` (default `isitqwen.com`, used for the `www` redirect) are read
+  from the environment.
+
+## Backups
+
+The archive cannot be re-fetched: the API returns at most 1,000 models and cannot page back in
+time. Two copies are kept.
+
+- **On the server:** `node src/backup.mjs [destination]` writes a dated folder with the archive and
+  its state, checks each copy against its source, and prunes copies older than 30 days
+  (`BACKUP_KEEP_DAYS`). The default destination is `../../backups/isitqwen-archive`.
+- **Off the server:** `scripts/pull-archive.py` copies the live archive into this repository and
+  commits it. It reads the hosting credential from `access.txt` (git-ignored) and the endpoint from
+  `ISITQWEN_MCP_URL`.
 
 ## Things to know
 
-- The API returns at most 1,000 models and cannot page back in time. 1,000 uploads is about seven
-  hours, so the hourly job has slack for a few missed runs; a longer outage leaves a gap, which is
-  recorded in `data/state.json` and shown in the stats.
+- 1,000 uploads is about seven hours, so the hourly job has slack for a few missed runs; a longer
+  outage leaves a gap, which is recorded in `data/state.json`.
 - The archive starts with the first run. It cannot be backfilled.
-- `site/data/` is generated and git-ignored. `data/` is tracked because it is the only copy of the
-  archive.
 - The display typeface is Big Shoulders Display, under the SIL Open Font License
   (`site/fonts/OFL.txt`).

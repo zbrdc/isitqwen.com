@@ -15,6 +15,7 @@ import { mapLimit } from './util.mjs';
 const FETCH_LIMIT = Number(process.env.FETCH_LIMIT) || 1000;
 const FINGERPRINT_CONCURRENCY = 8;
 const BACKFILL_LIMIT = 400; // stored releases re-probed for facts per run
+const OTHER_KEEP = 5000; // uploads with no Qwen evidence kept for the "not Qwen" page
 const NEGATIVE_TTL_MS = 24 * 3600e3; // how long to remember "this base declares nothing"
 const HOURS_KEPT = 14 * 24;
 const MARGIN_MS = 5 * 60 * 1000;
@@ -25,11 +26,12 @@ const warn = (message) => console.warn(`warning: ${message}`);
 
 async function main() {
   const started = Date.now();
-  const [state, stats, lineageCache, stored] = await Promise.all([
+  const [state, stats, lineageCache, stored, storedOthers] = await Promise.all([
     readJson(FILES.state, { seen: [], coveredFrom: null, coveredTo: null, lastRunAt: null, gaps: [] }),
     readJson(FILES.stats, { trackingSince: null, days: {}, hours: {} }),
     readJson(FILES.lineage, {}),
     readJsonl(FILES.releases),
+    readJsonl(FILES.others),
   ]);
   const storedIds = new Set(stored.map((r) => r.id));
 
@@ -66,18 +68,17 @@ async function main() {
   ];
   const ancestry = await resolveQwenAncestry(baseIds, lookupBases, { cache: lineage });
 
-  // Read the config of everything that declares nothing (the fingerprint is the
-  // evidence there) and of everything that is about to be labelled (the facts
-  // go on its page).
-  const candidates = fresh.filter(
-    (m) => m.bases.length === 0 || m.bases.some((b) => isQwenId(b.id) || ancestry.get(b.id)?.qwen),
-  );
+  // Read the config of every new model: the fingerprint is the evidence for the
+  // ones that declare nothing, it overrides a base that is declared as something
+  // else, and its facts go on the page of anything labelled.
+  const candidates = fresh;
   await mapLimit(candidates, FINGERPRINT_CONCURRENCY, async (m) => {
     m.fingerprint = await getFingerprint(m.id);
   });
 
   const checkedAt = new Date().toISOString();
   const records = [];
+  const others = [];
   const changedDays = new Set();
   for (const model of fresh) {
     const result = classify(model, { lineage: ancestry });
@@ -89,7 +90,18 @@ async function main() {
     hour.models += 1;
     if (result.verdict === 'yes') hour.qwen += 1;
 
-    if (result.verdict === 'yes' && !storedIds.has(model.id)) {
+    if (result.verdict !== 'yes') {
+      // Kept so the "not Qwen" page can say what each upload declares, and from where.
+      others.push({
+        id: model.id,
+        t: model.createdAt,
+        c: checkedAt,
+        ...(model.bases.length > 0 ? { b: [...new Set(model.bases.map((base) => base.id))] } : {}),
+        ...(model.fingerprint
+          ? { cf: model.fingerprint.file, mt: model.fingerprint.modelType, ar: model.fingerprint.architectures[0] }
+          : {}),
+      });
+    } else if (!storedIds.has(model.id)) {
       records.push({
         id: model.id,
         t: model.createdAt,
@@ -98,6 +110,8 @@ async function main() {
         tier: result.tier,
         ev: publicEvidence(result.evidence),
         fp: fingerprintFacts(model.fingerprint),
+        // A fingerprint that overrode a declared base: the page shows both.
+        ...(result.tier === 'fingerprint' && model.bases.length > 0 ? { b: model.bases.map((base) => base.id) } : {}),
       });
       changedDays.add(date);
     }
@@ -131,6 +145,11 @@ async function main() {
   // The archive is the one thing that cannot be re-fetched, so it goes first.
   if (missing.length > 0) await writeJsonl(FILES.releases, [...stored, ...records]);
   else await appendJsonl(FILES.releases, records);
+  // The other side of the ledger is a rolling window, newest first.
+  const recentOthers = [...new Map([...storedOthers, ...others].map((r) => [r.id, r])).values()]
+    .sort((a, b) => Date.parse(b.t) - Date.parse(a.t))
+    .slice(0, OTHER_KEEP);
+  await writeJsonl(FILES.others, recentOthers);
   await writeJson(FILES.stats, stats);
   await writeJson(FILES.lineage, Object.fromEntries(lineage));
   await writeJson(FILES.state, state);
@@ -142,7 +161,7 @@ async function main() {
     [
       `ingested ${fresh.length} new models, ${qwen} of them Qwen (${share}%)`,
       `window ${oldest} .. ${newest}`,
-      `lineage lookups ${baseIds.length}, config probes ${candidates.length}, backfilled ${missing.length}`,
+      `lineage lookups ${baseIds.length}, config probes ${candidates.length}, backfilled ${missing.length}, no evidence ${others.length}`,
       `store holds ${stored.length + qwen} releases`,
       `${((Date.now() - started) / 1000).toFixed(1)}s`,
     ].join(' | '),

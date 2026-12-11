@@ -152,7 +152,7 @@ async function loadJson(path) {
 // Hero
 
 function renderHero() {
-  const { today, last24h, total } = state.stats;
+  const { today, last24h, total, trackingSince } = state.stats;
   const share = pct(today.qwen, today.models);
 
   $('#index-share').textContent = today.models ? `${share}%` : '–';
@@ -160,7 +160,9 @@ function renderHero() {
     ? `${num(today.qwen)} of ${num(today.models)} new models on Hugging Face today were Qwen.`
     : 'No models recorded yet today.';
   $('#index-fill').style.width = `${share}%`;
-  $('#index-note').textContent = `Last 24 hours: ${pct(last24h.qwen, last24h.models)}%. Since tracking began: ${num(total.qwen)} of ${num(total.models)} (${pct(total.qwen, total.models)}%).`;
+  // Two short lines, always: the space under the figure is reserved for them.
+  const since = trackingSince ? shortDate(trackingSince.slice(0, 10)) : 'the start';
+  $('#index-note').textContent = `Last 24 hours: ${pct(last24h.qwen, last24h.models)}%\nSince ${since}: ${num(total.qwen)} of ${num(total.models)} (${pct(total.qwen, total.models)}%)`;
 
   const latest = state.releases[0];
   const line = $('#latest');
@@ -359,7 +361,7 @@ async function hfFingerprint(id) {
 async function judge(model) {
   const baseIds = model.bases.map((base) => base.id).filter((id) => !isQwenId(id));
   const [fingerprint, lineage] = await Promise.all([
-    model.bases.length === 0 ? hfFingerprint(model.id) : null,
+    hfFingerprint(model.id),
     resolveQwenAncestry(baseIds, hfBases, { maxDepth: 2 }),
   ]);
   model.fingerprint = fingerprint;

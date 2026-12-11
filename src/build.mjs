@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeEvidence } from '../site/js/classify.js';
+import { ISSUES } from './qwendex.mjs';
 import { readJson, readJsonl, writeJson } from './store.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,11 +17,13 @@ export const FILES = {
   stats: path.join(ROOT, 'data', 'stats.json'),
   state: path.join(ROOT, 'data', 'state.json'),
   lineage: path.join(ROOT, 'data', 'lineage.json'),
+  others: path.join(ROOT, 'data', 'others.jsonl'),
   siteData: path.join(ROOT, 'site', 'data'),
   site: path.join(ROOT, 'site'),
 };
 
 const LATEST_COUNT = 300;
+const OTHER_COUNT = 100;
 const FEED_COUNT = 50;
 const DAY_MS = 24 * 3600e3;
 
@@ -87,8 +90,8 @@ export async function build({ changedDays } = {}) {
     readJsonl(FILES.releases),
     readJson(FILES.stats, { trackingSince: null, days: {}, hours: {} }),
     readJson(FILES.state, { gaps: [] }),
+    readJsonl(FILES.others),
   ]);
-
   // Newest first; if a model was appended twice, the later record wins.
   const sorted = [...new Map(records.map((r) => [r.id, r])).values()].sort(
     (a, b) => Date.parse(b.t) - Date.parse(a.t),
@@ -110,7 +113,19 @@ export async function build({ changedDays } = {}) {
   }
   const dates = [...byDay.keys()].sort().reverse();
 
-  for (const date of changedDays ?? byDay.keys()) {
+  const wanted = new Set(changedDays ?? byDay.keys());
+  if (changedDays) {
+    // An incremental build writes only the days that changed, so a day can be
+    // missing on a new machine even though the archive has it. Write those too.
+    for (const date of byDay.keys()) {
+      if (wanted.has(date)) continue;
+      const dayFile = path.join(FILES.siteData, 'days', `${date}.json`);
+      const mapFile = path.join(FILES.site, 'sitemaps', `models-${date}.xml`);
+      if (!(await exists(dayFile)) || !(await exists(mapFile))) wanted.add(date);
+    }
+  }
+
+  for (const date of wanted) {
     const releases = byDay.get(date);
     if (!releases) continue;
     await writeJson(path.join(FILES.siteData, 'days', `${date}.json`), { date, count: releases.length, releases });
@@ -128,7 +143,42 @@ export async function build({ changedDays } = {}) {
     for (const release of releases) ids[release.id] = date;
   }
   await writeJson(path.join(FILES.siteData, 'index.json'), { generatedAt, dates, counts: dayCounts, ids });
-  await writeJson(path.join(FILES.siteData, 'bases.json'), { generatedAt, bases: buildBases(sorted) });
+  const bases = buildBases(sorted);
+  await writeJson(path.join(FILES.siteData, 'bases.json'), { generatedAt, bases });
+  await writeFile(
+    path.join(FILES.site, 'sitemaps', 'bases.xml'),
+    sitemapUrlset(bases.map((base) => ({ loc: `${ORIGIN}/base-model/qwen/${base.slug}/`, lastmod: base.latest.slice(0, 10) }))),
+  );
+
+  // Uploads with no Qwen evidence: the newest few, and the bases they declare.
+  const others = [...new Map(otherRecords.map((r) => [r.id, r])).values()].sort(
+    (a, b) => Date.parse(b.t) - Date.parse(a.t),
+  );
+  await writeJson(path.join(FILES.siteData, 'others.json'), {
+    generatedAt,
+    count: others.length,
+    releases: others.slice(0, OTHER_COUNT),
+  });
+
+  const ledgerDays = Object.keys(stats.days).sort().filter((date) => stats.days[date].otherBases);
+  const otherBases = {};
+  let otherDeclared = 0;
+  let otherNone = 0;
+  for (const date of ledgerDays) {
+    const day = stats.days[date];
+    otherDeclared += day.otherDeclared ?? 0;
+    otherNone += day.otherNone ?? 0;
+    for (const [id, count] of Object.entries(day.otherBases)) otherBases[id] = (otherBases[id] || 0) + count;
+  }
+  await writeJson(path.join(FILES.siteData, 'other-bases.json'), {
+    generatedAt,
+    since: ledgerDays[0] ?? null,
+    declared: otherDeclared,
+    none: otherNone,
+    bases: Object.entries(otherBases)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([id, count]) => ({ id, count })),
+  });
 
   const days = Object.keys(stats.days)
     .sort()
@@ -171,6 +221,18 @@ export async function build({ changedDays } = {}) {
     for (const relation of relations) bump(week.relations, relation);
   }
 
+  // One row per month, kept for good: the Qwendex is written from it.
+  const monthTotals = new Map();
+  for (const d of days) {
+    const month = d.date.slice(0, 7);
+    const totals = monthTotals.get(month) ?? { month, models: 0, qwen: 0, first: d.date, last: d.date };
+    totals.models += d.models;
+    totals.qwen += d.qwen;
+    totals.last = d.date;
+    monthTotals.set(month, totals);
+  }
+  await writeJson(path.join(FILES.siteData, 'months.json'), { generatedAt, months: [...monthTotals.values()] });
+
   await writeJson(path.join(FILES.siteData, 'stats.json'), {
     generatedAt,
     trackingSince: stats.trackingSince,
@@ -195,13 +257,14 @@ export async function build({ changedDays } = {}) {
   await writeFile(
     path.join(FILES.site, 'sitemap-pages.xml'),
     sitemapUrlset(
-      ['', 'models/', 'base-model/qwen/', 'methodology/', 'about/'].map((p) => ({ loc: `${ORIGIN}/${p}`, lastmod: today })),
+      ['', 'models/', 'base-model/qwen/', 'methodology/', 'about/', 'not-qwen/', 'qwendex/', ...ISSUES.map((issue) => `qwendex/${issue.month}/`)].map((p) => ({ loc: `${ORIGIN}/${p}`, lastmod: today })),
     ),
   );
   await writeFile(
     path.join(FILES.site, 'sitemaps.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
       `  <sitemap><loc>${ORIGIN}/sitemap-pages.xml</loc><lastmod>${today}</lastmod></sitemap>\n` +
+      `  <sitemap><loc>${ORIGIN}/sitemaps/bases.xml</loc><lastmod>${today}</lastmod></sitemap>\n` +
       dates.map((date) => `  <sitemap><loc>${ORIGIN}/sitemaps/models-${date}.xml</loc><lastmod>${date}</lastmod></sitemap>`).join('\n') +
       `\n</sitemapindex>\n`,
   );
@@ -230,6 +293,8 @@ export async function build({ changedDays } = {}) {
 
   return { releases: sorted.length, days: byDay.size };
 }
+
+const exists = (file) => fs.access(file).then(() => true, () => false);
 
 async function writeFile(file, content) {
   await fs.mkdir(path.dirname(file), { recursive: true });

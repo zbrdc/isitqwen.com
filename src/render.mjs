@@ -37,6 +37,20 @@ const SENTENCE = {
   quantized: 'a quantisation of',
 };
 const NOUN = { finetune: 'fine-tune', merge: 'merge', adapter: 'adapter', quantized: 'quantisation' };
+const QUESTION = {
+  finetune: 'a Qwen fine-tune',
+  merge: 'a Qwen merge',
+  adapter: 'a Qwen adapter',
+  quantized: 'a Qwen quantisation',
+};
+
+/** The question a model page answers, in the words its evidence supports. */
+function question(release) {
+  const name = release.id.split('/')[1];
+  const first = release.ev[0];
+  const what = first && (first.tier === 'declared' || first.tier === 'lineage') ? QUESTION[first.relation] : null;
+  return `Is ${name} ${what || 'a Qwen model'}?`;
+}
 
 function evidenceHtml(ev) {
   if (!ev) return 'no evidence recorded';
@@ -64,7 +78,11 @@ function summary(release) {
     return `${id} is ${phrase} ${first.ref}, which is itself based on ${first.via}.`;
   }
   if (first.tier === 'fingerprint') {
-    return `${id} declares no base model, but its ${release.fp?.file || 'config.json'} names a Qwen architecture (${first.ref}).`;
+    const file = release.fp?.file || 'config.json';
+    if (release.b?.length) {
+      return `${id} declares ${release.b.join(' and ')} as its base model, but its ${file} names a Qwen architecture (${first.ref}), which overrides the declaration.`;
+    }
+    return `${id} declares no base model, but its ${file} names a Qwen architecture (${first.ref}).`;
   }
   return `${id} is labelled only because its name or a tag mentions Qwen, which is not enough evidence for a page of its own.`;
 }
@@ -73,6 +91,11 @@ function evidenceRows(release) {
   const rows = [];
   const card = `${hfUrl(release.id)}/blob/main/README.md`;
   const blob = (file) => `<a href="${esc(`${hfUrl(release.id)}/blob/main/${file}`)}" rel="noopener">${esc(file)}</a>`;
+
+  // A fingerprint that overrode a declared base: show what the model card said.
+  if (release.tier === 'fingerprint' && release.b?.length) {
+    rows.push(['Declared base', `${code('base_model')} is ${release.b.map(refLink).join(' and ')}`, `<a href="${esc(card)}" rel="noopener">model card</a>`]);
+  }
 
   for (const ev of release.ev) {
     if (ev.tier === 'official') {
@@ -121,6 +144,11 @@ ${noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta proper
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(canonical)}">
+<meta property="og:image" content="https://isitqwen.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Is It Qwen? Yes. A satire, but the evidence is real.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f4f1ea">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Is It Qwen?" href="/feed.xml">
@@ -140,6 +168,7 @@ ${body}
 <footer class="footer">
 <p>A satire, but the evidence is real. Not affiliated with Qwen or Alibaba.</p>
 <p>Data from the <a href="https://huggingface.co/docs/hub/api">Hugging Face API</a>.</p>
+<p><a href="/qwendex/">The Qwendex</a> &middot; <a href="/not-qwen/">Models that are not Qwen</a> &middot; <a href="/models/">Archive</a> &middot; <a href="/about/">Contact</a> &middot; <a href="https://github.com/zbrdc/isitqwen.com" rel="noopener">Source</a></p>
 </footer>
 </body>
 </html>
@@ -147,11 +176,11 @@ ${body}
 }
 
 export function modelPage(release, related) {
-  const [org, name] = release.id.split('/');
+  const [org] = release.id.split('/');
   const url = ORIGIN + modelPath(release.id);
   const lede = summary(release);
   const description = lede.length > 155 ? `${lede.slice(0, 152)}...` : lede;
-  const title = `Is ${name} a Qwen fine-tune? Yes.`;
+  const title = `${question(release)} Yes.`;
   const checked = release.c || release.t;
 
   const jsonLd = JSON.stringify({
@@ -191,7 +220,7 @@ export function modelPage(release, related) {
   const body = `<article class="section model">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span><a href="/models/">Archive</a></span><span>${esc(org)}</span></nav>
 <p class="eyebrow">${esc(org)}</p>
-<h1>Is ${esc(name)} a Qwen fine-tune?</h1>
+<h1>${esc(question(release))}</h1>
 <p class="verdict"><span class="stamp stamp--big">Qwen</span><span class="verdict-text">Yes.</span></p>
 <p class="lede">${esc(lede)}</p>
 
@@ -247,6 +276,7 @@ export function archivePage({ result, page, perPage, params, trackingSince }) {
     params.task && ['Task', params.task],
   ].filter(Boolean);
 
+  const filtered = filters.length > 0;
   const pager =
     page > 1 || (shown === perPage && (windowed || page < lastPage))
       ? `<nav class="pager" aria-label="Pagination">
@@ -274,7 +304,10 @@ ${pager}
   return layout({
     title: 'Archive of Qwen releases | Is It Qwen?',
     description: `Every model release labelled Qwen${since}, newest first.`,
-    canonical: `${ORIGIN}/models/`,
+    // A search or a filter is a view of the archive, not a page of its own. Plain
+    // pages are each their own canonical page, so the deeper ones can be crawled.
+    canonical: filtered ? `${ORIGIN}/models/` : page > 1 ? `${ORIGIN}/models/?page=${page}` : `${ORIGIN}/models/`,
+    noindex: filtered,
     active: 'archive',
     body,
   });
@@ -352,6 +385,248 @@ export function notFoundPage({ title, message, checkId }) {
 <p>${checkId ? `<a href="/?check=${encodeURIComponent(checkId)}">Check this model now</a>, or <a href="/models/">browse the archive</a>.` : '<a href="/models/">Browse the archive</a>.'}</p>
 </section>`;
   return layout({ title: `${title} | Is It Qwen?`, description: message, canonical: `${ORIGIN}/`, noindex: true, body });
+}
+
+/* The Qwendex and the uploads with no Qwen evidence */
+
+const TIER_ORDER = ['official', 'declared', 'lineage', 'fingerprint', 'name'];
+const RELATION_LABELS = { finetune: 'Fine-tune', merge: 'Merge', adapter: 'Adapter', quantized: 'Quantisation' };
+const pct = (value) => `${value.toFixed(1)}%`;
+
+/** Replace {token} in the prose with a figure. Unknown tokens are left alone. */
+function fill(text, figures) {
+  return text.replace(/\{(\w+)\}/g, (match, key) => (key in figures ? figures[key] : match));
+}
+
+function dataTable(head, rows) {
+  const body = rows
+    .map((cells) => `<tr>${cells.map((cell, i) => (i === 0 ? `<th scope="row">${cell}</th>` : `<td>${cell}</td>`)).join('')}</tr>`)
+    .join('\n');
+  return `<div class="table-wrap">
+<table class="evidence-table">
+<thead><tr>${head.map((label) => `<th scope="col">${esc(label)}</th>`).join('')}</tr></thead>
+<tbody>
+${body}
+</tbody>
+</table>
+</div>`;
+}
+
+const TABLES = {
+  tiers(summary) {
+    const rows = TIER_ORDER.map((tier) => {
+      const count = summary.tiers[tier] ?? 0;
+      return [esc(TIER_LABELS[tier]), num(count), summary.releases ? pct((100 * count) / summary.releases) : '–'];
+    });
+    return dataTable(['Evidence', 'Releases', 'Share'], rows);
+  },
+  bases(summary) {
+    if (summary.bases.length === 0) return '<p class="muted">No base models were declared.</p>';
+    return dataTable(['Base model', 'Releases'], summary.bases.map((base) => [refLink(base.id), num(base.count)]));
+  },
+  relations(summary) {
+    const rows = Object.entries(RELATION_LABELS).map(([key, label]) => [esc(label), num(summary.relations[key] ?? 0)]);
+    return dataTable(['Kind', 'Releases'], rows);
+  },
+  publishers(summary) {
+    if (summary.orgs.length === 0) return '<p class="muted">No releases yet.</p>';
+    const rows = summary.orgs.map((org) => [
+      `<a href="${esc(`https://huggingface.co/${encodeURIComponent(org.id)}`)}" rel="noopener">${esc(org.id)}</a>`,
+      num(org.count),
+    ]);
+    return dataTable(['Publisher', 'Releases'], rows);
+  },
+};
+
+/** One bar per day: the share of that day's uploads with Qwen evidence. */
+function shareChart(days, average) {
+  const counted = days.filter((d) => d.models > 0);
+  if (counted.length === 0) return '';
+  const width = 640;
+  const height = 180;
+  const pad = 12;
+  const label = 22;
+  const plot = height - pad - label;
+  const slot = (width - pad * 2) / counted.length;
+  const bar = Math.max(3, Math.min(30, slot * 0.72));
+  const y = (value) => pad + plot - (Math.min(100, value) / 100) * plot;
+  const bars = counted.map((d, i) => {
+    const share = (100 * d.qwen) / d.models;
+    const x = pad + i * slot + (slot - bar) / 2;
+    const title = `${formatDate(d.date)}: ${num(d.qwen)} of ${num(d.models)} uploads (${share.toFixed(0)}%)`;
+    return `<g><title>${esc(title)}</title><rect x="${x.toFixed(1)}" y="${y(share).toFixed(1)}" width="${bar.toFixed(1)}" height="${(y(0) - y(share)).toFixed(1)}"/><text x="${(x + bar / 2).toFixed(1)}" y="${height - 7}" text-anchor="middle">${Number(d.date.slice(8, 10))}</text></g>`;
+  });
+  const description = `Daily share of uploads with Qwen evidence, ${formatDate(counted[0].date)} to ${formatDate(counted.at(-1).date)}. The average for the period was ${pct(average)}.`;
+  return `<figure class="share-chart">
+<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(description)}">
+<title>${esc(description)}</title>
+<line class="chart-average" x1="${pad}" x2="${width - pad}" y1="${y(average).toFixed(1)}" y2="${y(average).toFixed(1)}"/>
+${bars.join('\n')}
+</svg>
+<figcaption>Daily share of uploads with Qwen evidence, with the day of the month under each bar. The dashed line is the average for the period, ${pct(average)}.</figcaption>
+</figure>`;
+}
+
+function issueFigures(summary) {
+  const top = summary.bases[0];
+  const top5 = summary.bases.slice(0, 5).reduce((sum, base) => sum + base.count, 0);
+  return {
+    since: summary.first ? formatDate(summary.first) : 'the start of tracking',
+    through: summary.last ? formatDate(summary.last) : 'today',
+    checked: num(summary.checked),
+    qwen: num(summary.qwen),
+    share: pct(summary.share),
+    declared: num(summary.tiers.declared ?? 0),
+    lineage: num(summary.tiers.lineage ?? 0),
+    fingerprint: num(summary.tiers.fingerprint ?? 0),
+    nameOnly: num(summary.tiers.name ?? 0),
+    withBase: num(summary.withBase),
+    bases: num(summary.baseCount),
+    topBase: top ? top.id : 'none',
+    topBaseCount: num(top ? top.count : 0),
+    top5Share: summary.releases ? pct((100 * top5) / summary.releases) : '0.0%',
+    adapters: num(summary.relations.adapter ?? 0),
+    finetunes: num(summary.relations.finetune ?? 0),
+    quantized: num(summary.relations.quantized ?? 0),
+    merges: num(summary.relations.merge ?? 0),
+    publishers: num(summary.publisherCount),
+    oneOff: num(summary.oneOff),
+  };
+}
+
+export function qwendexIndexPage({ issues, months }) {
+  const rows = [...issues]
+    .sort((a, b) => b.month.localeCompare(a.month))
+    .map((issue) => {
+      const totals = months?.months.find((m) => m.month === issue.month);
+      const meta =
+        totals && totals.models > 0
+          ? `Issue ${num(issue.number)} &middot; ${pct((100 * totals.qwen) / totals.models)} of ${num(totals.models)} uploads`
+          : `Issue ${num(issue.number)}`;
+      return `<li><a href="/qwendex/${esc(issue.month)}/">${esc(issue.title)}</a><p class="issue-meta">${meta}</p></li>`;
+    })
+    .join('\n');
+
+  const body = `<section class="section">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>The Qwendex</span></nav>
+<h1>The Qwendex</h1>
+<p class="lede">The share of new Hugging Face uploads that are Qwen, written up once a month.</p>
+<div class="prose">
+<p>Every hour the site reads the newest uploads, checks each one for evidence of Qwen and keeps a running count. The Qwendex is that count. Once a month the figures are written up: where the evidence came from, which base models were behind it, and who published the releases.</p>
+</div>
+<ol class="issue-list">
+${rows}
+</ol>
+</section>`;
+
+  return layout({
+    title: 'The Qwendex | Is It Qwen?',
+    description: 'The share of new Hugging Face uploads that are Qwen, with a monthly write-up of the evidence, the base models and the publishers behind it.',
+    canonical: `${ORIGIN}/qwendex/`,
+    body,
+  });
+}
+
+export function qwendexIssuePage({ issue, summary, updatedAt }) {
+  const figures = issueFigures(summary);
+  const url = `${ORIGIN}/qwendex/${issue.month}/`;
+  const description = fill(issue.description, figures);
+
+  const sections = issue.sections
+    .map((section) => {
+      const paragraphs = section.body.map((text) => `<p>${esc(fill(text, figures))}</p>`).join('\n');
+      const extra = section.chart ? shareChart(summary.days, summary.share) : section.table ? TABLES[section.table](summary) : '';
+      return `<h2>${esc(section.heading)}</h2>\n${paragraphs}${extra ? `\n${extra}` : ''}`;
+    })
+    .join('\n\n');
+
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: issue.title,
+    description,
+    datePublished: issue.published,
+    dateModified: updatedAt || issue.published,
+    mainEntityOfPage: url,
+    author: { '@id': `${ORIGIN}/#organization` },
+    publisher: { '@id': `${ORIGIN}/#organization` },
+  });
+
+  const body = `<article class="section prose issue">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span><a href="/qwendex/">The Qwendex</a></span><span>${esc(issue.month)}</span></nav>
+<p class="eyebrow">The Qwendex &middot; Issue ${num(issue.number)}</p>
+<h1>${esc(issue.title)}</h1>
+<p class="lede">${esc(fill('Qwen was {share} of the {checked} models uploaded to Hugging Face between {since} and {through}.', figures))}</p>
+${issue.note ? `<p class="issue-note">${esc(issue.note)}</p>\n` : ''}${sections}
+<p class="more"><a href="/qwendex/">All issues</a> &middot; <a href="/models/">Browse the archive</a> &middot; <a href="/not-qwen/">Models that are not Qwen</a></p>
+</article>`;
+
+  return layout({ title: `${issue.title} | Is It Qwen?`, description, canonical: url, body, jsonLd });
+}
+
+function otherRow(other) {
+  const card = `<a href="${esc(`${hfUrl(other.id)}/blob/main/README.md`)}" rel="noopener">model card</a>`;
+  const bases = other.b ?? [];
+  const config = other.cf
+    ? `<a href="${esc(`${hfUrl(other.id)}/blob/main/${other.cf}`)}" rel="noopener">${esc(other.cf)}</a> ${other.mt ? `reports ${code(other.mt)}` : other.ar ? `names ${code(other.ar)}` : 'names no model type'}`
+    : 'no config file could be read';
+  const what = `${bases.length > 0 ? `declares ${bases.map(refLink).join(' and ')} as its base model` : 'declares no base model'} &middot; ${config} &middot; ${card}`;
+  return `<li class="row">
+<span class="stamp stamp--no">No evidence</span>
+<a class="id" href="${esc(hfUrl(other.id))}" rel="noopener">${esc(other.id)}</a>
+<time datetime="${esc(other.t)}">${esc(formatDate(other.t))}</time>
+<p class="evidence">${what}</p>
+</li>`;
+}
+
+export function notQwenPage({ stats, others, ledger }) {
+  const total = stats?.total ?? { models: 0, qwen: 0 };
+  const checked = total.models;
+  const other = checked - total.qwen;
+  const share = checked > 0 ? (100 * other) / checked : 0;
+  const since = stats?.trackingSince;
+  const list = others?.releases ?? [];
+  const ledgerSince = ledger?.since ? formatDate(ledger.since) : null;
+
+  const meanings = ledger
+    ? `<ul class="meanings">
+<li><strong>A base model that is not Qwen.</strong> ${num(ledger.declared)} of the uploads counted since ${esc(ledgerSince)} name a base model that is not Qwen. Their config files are read as well: a Qwen architecture there would override the declaration, and none did.</li>
+<li><strong>Nothing declared.</strong> ${num(ledger.none)} declare no base model at all. The config file is then the only place left to look, and none names a Qwen architecture, or they would be counted as Qwen.</li>
+</ul>`
+    : '<p class="muted">This part of the ledger starts with the next hourly run.</p>';
+
+  const baseRows = (ledger?.bases ?? []).slice(0, 25).map((base) => [refLink(base.id), num(base.count)]);
+  const basesHtml = baseRows.length
+    ? `<p>The base models declared by uploads with no Qwen evidence, counted since ${esc(ledgerSince)}.</p>
+${dataTable(['Base model', 'Releases'], baseRows)}`
+    : '<p class="muted">No base models have been counted yet.</p>';
+
+  const body = `<section class="section">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>Models that are not Qwen</span></nav>
+<div class="section-head">
+<h1>Models that are not Qwen</h1>
+<p class="muted">${num(checked)} uploads checked${since ? ` since ${esc(formatDate(since))}` : ''}.</p>
+</div>
+<p class="lede">${num(other)} of them, ${pct(share)}, showed no evidence of being Qwen. That is not proof that they are not: it means nothing in the model card pointed to Qwen and, where the config file could be read, it did not either.</p>
+
+<h2>What &ldquo;no evidence&rdquo; means here</h2>
+${meanings}
+<p class="lede">A model can still be a Qwen fine-tune and say nothing about it: a base model can be left out of the card, and a config can be rewritten.</p>
+
+<h2>What the rest is built on</h2>
+${basesHtml}
+
+<h2>Latest uploads with no Qwen evidence</h2>
+${list.length ? `<ol class="feed">\n${list.slice(0, 50).map(otherRow).join('\n')}\n</ol>` : '<p class="muted">Nothing recorded yet.</p>'}
+<p class="more"><a href="/#check">Check a model</a> &middot; <a href="/methodology/">How a verdict is reached</a></p>
+</section>`;
+
+  return layout({
+    title: 'Models that are not Qwen | Is It Qwen?',
+    description: 'The Hugging Face uploads with no evidence of Qwen: how many there are, what they declare as their base models, and why that is not proof.',
+    canonical: `${ORIGIN}/not-qwen/`,
+    body,
+  });
 }
 
 /** A shields-style badge: "Is it Qwen? | Yes". */

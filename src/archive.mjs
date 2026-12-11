@@ -42,6 +42,10 @@ export async function getIndex() {
 export const getDay = (date) => readJson(path.join(DATA, 'days', `${date}.json`));
 export const getStats = () => readJson(path.join(DATA, 'stats.json'));
 
+export const getOthers = () => readJson(path.join(DATA, 'others.json'));
+export const getOtherBases = () => readJson(path.join(DATA, 'other-bases.json'));
+export const getMonths = () => readJson(path.join(DATA, 'months.json'));
+
 export async function getBases() {
   return (await readJson(path.join(DATA, 'bases.json')))?.bases ?? [];
 }
@@ -128,6 +132,66 @@ export async function listReleases({ page = 1, perPage = 50, q, base, org, tier,
     if (releases.length >= perPage && found > skip + perPage) break;
   }
   return { releases, total: found, windowed: scanned < index.dates.length };
+}
+
+/**
+ * Everything the Qwendex says about one month (`YYYY-MM`): the uploads checked
+ * and the Qwen share from the daily tallies, and the breakdown of the releases
+ * from the archive.
+ */
+export async function summarizeMonth(month) {
+  const [index, months, stats] = await Promise.all([getIndex(), getMonths(), getStats()]);
+  const totals = months?.months.find((m) => m.month === month) ?? null;
+  const dates = index.dates.filter((date) => date.startsWith(month)).sort();
+  const tiers = {};
+  const relations = {};
+  const bases = {};
+  const orgs = {};
+  let releases = 0;
+  let withBase = 0;
+
+  for (const date of dates) {
+    const day = await getDay(date);
+    for (const release of day?.releases ?? []) {
+      releases += 1;
+      tiers[release.tier] = (tiers[release.tier] || 0) + 1;
+      orgs[release.id.split('/')[0]] = (orgs[release.id.split('/')[0]] || 0) + 1;
+      const counted = new Set();
+      const kinds = new Set();
+      for (const ev of release.ev) {
+        if (ev.relation) kinds.add(ev.relation);
+        const base = ev.tier === 'declared' ? ev.ref : ev.tier === 'lineage' ? ev.via : null;
+        if (base && !counted.has(base)) {
+          counted.add(base);
+          bases[base] = (bases[base] || 0) + 1;
+        }
+      }
+      for (const kind of kinds) relations[kind] = (relations[kind] || 0) + 1;
+      if (counted.size > 0) withBase += 1;
+    }
+  }
+
+  const byCount = (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]);
+  const checked = totals?.models ?? 0;
+  const qwen = totals?.qwen ?? 0;
+  return {
+    month,
+    first: totals?.first ?? null,
+    last: totals?.last ?? null,
+    checked,
+    qwen,
+    share: checked > 0 ? (100 * qwen) / checked : 0,
+    releases,
+    tiers,
+    relations,
+    bases: Object.entries(bases).sort(byCount).slice(0, 10).map(([id, count]) => ({ id, count })),
+    baseCount: Object.keys(bases).length,
+    withBase,
+    orgs: Object.entries(orgs).sort(byCount).slice(0, 10).map(([id, count]) => ({ id, count })),
+    publisherCount: Object.keys(orgs).length,
+    oneOff: Object.values(orgs).filter((count) => count === 1).length,
+    days: (stats?.days ?? []).filter((d) => d.date.startsWith(month)),
+  };
 }
 
 /** Releases from the same day that share a base model, then the same publisher. */

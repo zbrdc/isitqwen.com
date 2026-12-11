@@ -224,6 +224,7 @@ a:hover {
 
 .index-text {
   max-width: 22rem;
+  min-height: 3.1em; /* two lines, reserved so the panel does not grow when the numbers arrive */
   margin-top: 0.5rem;
   color: var(--ink-2);
 }
@@ -247,8 +248,17 @@ a:hover {
 
 .index-note {
   margin-top: 0.6rem;
+  min-height: 3.1em; /* two lines, always */
   font-size: 0.8125rem;
+  line-height: 1.55;
+  white-space: pre-line;
   color: var(--muted);
+}
+
+.index-more {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .latest {
@@ -257,7 +267,13 @@ a:hover {
   padding-top: 1.25rem;
   border-top: 1px solid var(--line);
   font-size: 1.0625rem;
-  overflow-wrap: anywhere;
+  line-height: 1.55;
+  /* The line is filled in once the data has loaded. It is always one line on
+     wide screens and two on narrow ones, so nothing below it moves. */
+  min-height: calc(1.25rem + 1px + 1.55em);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .latest .label {
@@ -272,6 +288,15 @@ a:hover {
 
   .answer {
     font-size: clamp(8rem, 56vw, 16rem);
+  }
+
+  .latest {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    min-height: calc(1.25rem + 1px + 3.1em);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -931,4 +956,78 @@ a:hover {
   .evidence-table tbody th {
     margin-bottom: 0.25rem;
   }
+}
+
+/* The Qwendex and the uploads with no Qwen evidence */
+
+.share-chart {
+  margin-top: 1.5rem;
+  color: var(--stamp);
+}
+
+.share-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.share-chart rect {
+  fill: currentColor;
+}
+
+.share-chart text {
+  fill: var(--muted);
+  font: 400 10px var(--mono);
+}
+
+.share-chart .chart-average {
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.share-chart figcaption {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.issue .issue-note {
+  margin-top: 1rem;
+  padding-left: 3px;
+  border-left: 3px solid var(--stamp);
+  color: var(--ink-2);
+}
+
+.issue-list {
+  margin-top: 2rem;
+  list-style: none;
+  padding: 0;
+}
+
+.issue-list li {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.issue-list a {
+  font: 900 clamp(1.5rem, 3.5vw, 2.5rem)/1 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.issue-meta {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.meanings {
+  margin-top: 1rem;
+  padding-left: 1.25rem;
+}
+
+.meanings li {
+  max-width: 44rem;
+  margin-top: 0.6rem;
 }

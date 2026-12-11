@@ -6,8 +6,31 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findRelease, getBases, getIndex, getStats, listReleases, relatedReleases } from './archive.mjs';
-import { archivePage, badgeSvg, baseHubPage, basePage, modelPage, notFoundPage } from './render.mjs';
+import { gzipSync } from 'node:zlib';
+import {
+  findRelease,
+  getBases,
+  getIndex,
+  getOtherBases,
+  getOthers,
+  getMonths,
+  getStats,
+  listReleases,
+  relatedReleases,
+  summarizeMonth,
+} from './archive.mjs';
+import { ISSUES } from './qwendex.mjs';
+import {
+  archivePage,
+  badgeSvg,
+  baseHubPage,
+  basePage,
+  modelPage,
+  notFoundPage,
+  notQwenPage,
+  qwendexIndexPage,
+  qwendexIssuePage,
+} from './render.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const PORT = Number(process.env.PORT) || 4173;
@@ -28,10 +51,13 @@ const TYPES = {
 const PAGE_CACHE = 'public, max-age=600';
 const CANONICAL_HOST = process.env.CANONICAL_HOST || 'isitqwen.com';
 const PER_PAGE = 50;
+const COMPRESSIBLE = new Set(['.json']); // the web server compresses the other text types itself
+const COMPRESSED_LIMIT = 24;
+const compressed = new Map(); // file -> { mtimeMs, body }
 
 const hasPage = (release) => Boolean(release.tier) && release.tier !== 'name';
 
-function send(res, status, type, body, { cache = 'no-cache', location } = {}) {
+function send(res, status, type, body, { cache = 'no-cache', location, headers } = {}) {
   const buffer = Buffer.isBuffer(body) ? body : Buffer.from(body);
   res.writeHead(status, {
     'Content-Type': type,
@@ -43,6 +69,7 @@ function send(res, status, type, body, { cache = 'no-cache', location } = {}) {
     // Only reachable over HTTPS: the web server redirects plain HTTP first.
     'Strict-Transport-Security': 'max-age=31536000',
     ...(location ? { Location: location } : {}),
+    ...headers,
   });
   res.end(res.req.method === 'HEAD' ? undefined : buffer);
 }
@@ -111,6 +138,27 @@ async function badgeRoute(res, id) {
   send(res, 200, 'image/svg+xml; charset=utf-8', badgeSvg(), { cache: 'public, max-age=3600' });
 }
 
+async function notQwenRoute(res) {
+  const [stats, others, ledger] = await Promise.all([getStats(), getOthers(), getOtherBases()]);
+  html(res, 200, notQwenPage({ stats, others, ledger }), { cache: PAGE_CACHE });
+}
+
+async function qwendexIndexRoute(res) {
+  html(res, 200, qwendexIndexPage({ issues: ISSUES, months: await getMonths() }), { cache: PAGE_CACHE });
+}
+
+async function qwendexIssueRoute(res, month) {
+  const issue = ISSUES.find((candidate) => candidate.month === month);
+  if (!issue) {
+    return notFound(res, {
+      title: 'No issue for that month',
+      message: 'The Qwendex is written up once a month, and there is no issue for that month.',
+    });
+  }
+  const [summary, stats] = await Promise.all([summarizeMonth(month), getStats()]);
+  html(res, 200, qwendexIssuePage({ issue, summary, updatedAt: stats?.generatedAt }), { cache: PAGE_CACHE });
+}
+
 async function staticFile(res, pathname) {
   let relative = pathname;
   const last = relative.slice(relative.lastIndexOf('/') + 1);
@@ -129,9 +177,20 @@ async function staticFile(res, pathname) {
   const file = path.join(ROOT, relative);
   if (!file.startsWith(ROOT + path.sep)) return send(res, 403, 'text/plain; charset=utf-8', 'Forbidden\n');
   try {
+    const stat = await fs.stat(file);
     const body = await fs.readFile(file);
+    const extension = path.extname(file);
     const cache = relative.startsWith('/data/') ? 'no-cache' : 'public, max-age=300';
-    send(res, 200, TYPES[path.extname(file)] || 'application/octet-stream', body, { cache });
+    if (COMPRESSIBLE.has(extension) && body.length > 1024 && /\bgzip\b/.test(String(res.req.headers['accept-encoding'] || ''))) {
+      let hit = compressed.get(file);
+      if (!hit || hit.mtimeMs !== stat.mtimeMs) {
+        hit = { mtimeMs: stat.mtimeMs, body: gzipSync(body) };
+        if (compressed.size >= COMPRESSED_LIMIT) compressed.delete(compressed.keys().next().value);
+        compressed.set(file, hit);
+      }
+      return send(res, 200, TYPES[extension], hit.body, { cache, headers: { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } });
+    }
+    send(res, 200, TYPES[extension] || 'application/octet-stream', body, { cache, headers: { Vary: 'Accept-Encoding' } });
   } catch (err) {
     if (err.code !== 'ENOENT' && err.code !== 'EISDIR') console.error(err);
     notFound(res, { title: 'Page not found', message: 'There is nothing at this address.' });
@@ -175,6 +234,21 @@ async function handle(req, res) {
     const slug = rest.slice(0, -1);
     if (!/^[a-z0-9-]+$/.test(slug)) return notFound(res, { title: 'No such base model', message: 'There is no page for that base model.' });
     return baseRoute(res, slug);
+  }
+
+  if (pathname === '/not-qwen') return redirect(res, '/not-qwen/');
+  if (pathname === '/not-qwen/') return notQwenRoute(res);
+
+  if (pathname === '/qwendex') return redirect(res, '/qwendex/');
+  if (pathname === '/qwendex/') return qwendexIndexRoute(res);
+  if (pathname.startsWith('/qwendex/')) {
+    const rest = pathname.slice('/qwendex/'.length);
+    if (!rest.endsWith('/')) return redirect(res, `/qwendex/${rest}/`);
+    const month = rest.slice(0, -1);
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return notFound(res, { title: 'No issue for that month', message: 'An issue lives at /qwendex/<year>-<month>/.' });
+    }
+    return qwendexIssueRoute(res, month);
   }
 
   if (pathname.startsWith('/badge/') && pathname.endsWith('.svg')) return badgeRoute(res, pathname.slice('/badge/'.length, -'.svg'.length));
