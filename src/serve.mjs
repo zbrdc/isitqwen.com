@@ -26,6 +26,7 @@ const TYPES = {
 };
 
 const PAGE_CACHE = 'public, max-age=600';
+const CANONICAL_HOST = process.env.CANONICAL_HOST || 'isitqwen.com';
 const PER_PAGE = 50;
 
 const hasPage = (release) => Boolean(release.tier) && release.tier !== 'name';
@@ -37,6 +38,10 @@ function send(res, status, type, body, { cache = 'no-cache', location } = {}) {
     'Content-Length': buffer.length,
     'Cache-Control': cache,
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    // Only reachable over HTTPS: the web server redirects plain HTTP first.
+    'Strict-Transport-Security': 'max-age=31536000',
     ...(location ? { Location: location } : {}),
   });
   res.end(res.req.method === 'HEAD' ? undefined : buffer);
@@ -135,6 +140,14 @@ async function staticFile(res, pathname) {
 
 async function handle(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain; charset=utf-8', 'Method not allowed\n');
+
+  // One address per page: the www alias redirects to the canonical host.
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  if (host === `www.${CANONICAL_HOST}`) {
+    const target = req.url.startsWith('/') ? req.url : '/';
+    return redirect(res, `https://${CANONICAL_HOST}${target}`);
+  }
+
   const url = new URL(req.url, 'http://localhost');
   let pathname;
   try {

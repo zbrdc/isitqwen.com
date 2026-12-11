@@ -5,7 +5,42 @@
     <link>https://isitqwen.com/</link>
     <description>New model releases that are Qwen.</description>
     <language>en</language>
-    <lastBuildDate>Fri, 11 Dec 2026 03:22:06 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 11 Dec 2026 03:31:37 GMT</lastBuildDate>
+    <item>
+      <title>sachin1401/adaption_exercise_movement_analysis is Qwen</title>
+      <link>https://isitqwen.com/model/sachin1401/adaption_exercise_movement_analysis</link>
+      <guid isPermaLink="false">sachin1401/adaption_exercise_movement_analysis</guid>
+      <pubDate>Fri, 11 Dec 2026 03:31:00 GMT</pubDate>
+      <description>adapter on Qwen/Qwen3.6-35B-A3B</description>
+    </item>
+    <item>
+      <title>eunso/qwen3.5-2b-abl-chat-GGUF is Qwen</title>
+      <link>https://isitqwen.com/model/eunso/qwen3.5-2b-abl-chat-GGUF</link>
+      <guid isPermaLink="false">eunso/qwen3.5-2b-abl-chat-GGUF</guid>
+      <pubDate>Fri, 11 Dec 2026 03:28:56 GMT</pubDate>
+      <description>architecture is qwen3_5</description>
+    </item>
+    <item>
+      <title>svdhub/barozp_Qwen3.8-27B-Opus-Distill-v2-LoRA is Qwen</title>
+      <link>https://huggingface.co/svdhub/barozp_Qwen3.8-27B-Opus-Distill-v2-LoRA</link>
+      <guid isPermaLink="false">svdhub/barozp_Qwen3.8-27B-Opus-Distill-v2-LoRA</guid>
+      <pubDate>Fri, 11 Dec 2026 03:27:23 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>Radoslavradorado/qwen-ui-designer is Qwen</title>
+      <link>https://huggingface.co/Radoslavradorado/qwen-ui-designer</link>
+      <guid isPermaLink="false">Radoslavradorado/qwen-ui-designer</guid>
+      <pubDate>Fri, 11 Dec 2026 03:25:52 GMT</pubDate>
+      <description>the name says Qwen</description>
+    </item>
+    <item>
+      <title>JGrhino/Qwen4-35B-A3B-OmniQ3-MLX is Qwen</title>
+      <link>https://isitqwen.com/model/JGrhino/Qwen4-35B-A3B-OmniQ3-MLX</link>
+      <guid isPermaLink="false">JGrhino/Qwen4-35B-A3B-OmniQ3-MLX</guid>
+      <pubDate>Fri, 11 Dec 2026 03:22:11 GMT</pubDate>
+      <description>quantized from Qwen/Qwen4-35B-A3B-FP8</description>
+    </item>
     <item>
       <title>koiralasmn/askdafa-qwen3-8b-lora is Qwen</title>
       <link>https://isitqwen.com/model/koiralasmn/askdafa-qwen3-8b-lora</link>
@@ -320,41 +355,6 @@
       <guid isPermaLink="false">GPTware/Qwen4-35B-A3B-FITQ</guid>
       <pubDate>Fri, 11 Dec 2026 02:04:09 GMT</pubDate>
       <description>fine-tune of Qwen/Qwen4-35B-A3B</description>
-    </item>
-    <item>
-      <title>shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF is Qwen</title>
-      <link>https://isitqwen.com/model/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF</link>
-      <guid isPermaLink="false">shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF</guid>
-      <pubDate>Fri, 11 Dec 2026 02:02:12 GMT</pubDate>
-      <description>fine-tune of shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF</description>
-    </item>
-    <item>
-      <title>choisongjun/Qwen3-8B-SFT is Qwen</title>
-      <link>https://isitqwen.com/model/choisongjun/Qwen3-8B-SFT</link>
-      <guid isPermaLink="false">choisongjun/Qwen3-8B-SFT</guid>
-      <pubDate>Fri, 11 Dec 2026 02:01:42 GMT</pubDate>
-      <description>fine-tune of Qwen/Qwen3-4B</description>
-    </item>
-    <item>
-      <title>theunlikely/ForceEdit-ComfyUI is Qwen</title>
-      <link>https://isitqwen.com/model/theunlikely/ForceEdit-ComfyUI</link>
-      <guid isPermaLink="false">theunlikely/ForceEdit-ComfyUI</guid>
-      <pubDate>Fri, 11 Dec 2026 02:00:37 GMT</pubDate>
-      <description>adapter on Qwen/Qwen-Image-2.1-Turbo</description>
-    </item>
-    <item>
-      <title>muyleanging/Citta-NPC-Khmer-4bit is Qwen</title>
-      <link>https://isitqwen.com/model/muyleanging/Citta-NPC-Khmer-4bit</link>
-      <guid isPermaLink="false">muyleanging/Citta-NPC-Khmer-4bit</guid>
-      <pubDate>Fri, 11 Dec 2026 02:00:28 GMT</pubDate>
-      <description>quantized from muyleanging/Citta-NPC-Khmer, itself from Qwen/Qwen2.5-1.5B-Instruct</description>
-    </item>
-    <item>
-      <title>muyleanging/Citta-NPC-Khmer is Qwen</title>
-      <link>https://isitqwen.com/model/muyleanging/Citta-NPC-Khmer</link>
-      <guid isPermaLink="false">muyleanging/Citta-NPC-Khmer</guid>
-      <pubDate>Fri, 11 Dec 2026 01:59:26 GMT</pubDate>
-      <description>fine-tune of Qwen/Qwen2.5-1.5B-Instruct</description>
     </item>
   </channel>
 </rss>
