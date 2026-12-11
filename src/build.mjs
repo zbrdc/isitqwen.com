@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeEvidence } from '../site/js/classify.js';
-import { ISSUES } from './qwendex.mjs';
+import { publishedIssues } from './qwendex.mjs';
 import { readJson, readJsonl, writeJson } from './store.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -256,7 +256,7 @@ export async function build({ changedDays } = {}) {
   await writeFile(
     path.join(FILES.site, 'sitemap-pages.xml'),
     sitemapUrlset(
-      ['', 'models/', 'base-model/qwen/', 'methodology/', 'about/', 'not-qwen/', 'qwendex/', ...ISSUES.map((issue) => `qwendex/${issue.month}/`)].map((p) => ({ loc: `${ORIGIN}/${p}`, lastmod: today })),
+      ['', 'models/', 'base-model/qwen/', 'methodology/', 'about/', 'not-qwen/', 'qwendex/', ...publishedIssues().map((issue) => `qwendex/${issue.month}/`)].map((p) => ({ loc: `${ORIGIN}/${p}`, lastmod: today })),
     ),
   );
   await writeFile(

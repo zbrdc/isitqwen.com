@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { archivePage, modelPage, notQwenPage, qwendexIndexPage, qwendexIssuePage } from '../src/render.mjs';
-import { ISSUES } from '../src/qwendex.mjs';
+import { ISSUES, publishedIssues } from '../src/qwendex.mjs';
 
 const summary = {
   month: '2026-12',
@@ -112,6 +112,12 @@ test('an issue escapes ids that come from Hugging Face', () => {
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   const other = qwendexIssuePage({ issue: ISSUES[0], summary: { ...summary, otherBases: [{ id: '<svg onload=alert(1)>', count: 5 }] } });
   assert.ok(!other.includes('<svg onload'));
+});
+
+test('an issue dated in the future is not published yet', () => {
+  assert.ok(ISSUES.some((issue) => issue.month === '2027-01'), 'the January issue is drafted');
+  assert.deepEqual(publishedIssues('2026-12-31').map((issue) => issue.month), ['2026-12']);
+  assert.deepEqual(publishedIssues('2027-01-01').map((issue) => issue.month), ['2026-12', '2027-01']);
 });
 
 test('the Qwendex index links to every issue', () => {

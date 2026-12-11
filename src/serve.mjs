@@ -20,7 +20,7 @@ import {
   relatedReleases,
   summarizeMonth,
 } from './archive.mjs';
-import { ISSUES } from './qwendex.mjs';
+import { publishedIssues } from './qwendex.mjs';
 import {
   archivePage,
   badgeSvg,
@@ -165,11 +165,11 @@ async function notQwenRoute(res, params) {
 }
 
 async function qwendexIndexRoute(res) {
-  html(res, 200, qwendexIndexPage({ issues: ISSUES, months: await getMonths() }), { cache: PAGE_CACHE });
+  html(res, 200, qwendexIndexPage({ issues: publishedIssues(), months: await getMonths() }), { cache: PAGE_CACHE });
 }
 
 async function qwendexIssueRoute(res, month) {
-  const issue = ISSUES.find((candidate) => candidate.month === month);
+  const issue = publishedIssues().find((candidate) => candidate.month === month);
   if (!issue) {
     return notFound(res, {
       title: 'No issue for that month',
@@ -177,6 +177,12 @@ async function qwendexIssueRoute(res, month) {
     });
   }
   const [summary, stats] = await Promise.all([summarizeMonth(month), getStats()]);
+  if (!summary.checked) {
+    return notFound(res, {
+      title: 'No figures for that month yet',
+      message: 'The figures for an issue begin with the first hourly update after its month starts.',
+    });
+  }
   html(res, 200, qwendexIssuePage({ issue, summary, updatedAt: stats?.generatedAt }), { cache: PAGE_CACHE });
 }
 
