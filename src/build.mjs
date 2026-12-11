@@ -17,13 +17,11 @@ export const FILES = {
   stats: path.join(ROOT, 'data', 'stats.json'),
   state: path.join(ROOT, 'data', 'state.json'),
   lineage: path.join(ROOT, 'data', 'lineage.json'),
-  others: path.join(ROOT, 'data', 'others.jsonl'),
   siteData: path.join(ROOT, 'site', 'data'),
   site: path.join(ROOT, 'site'),
 };
 
 const LATEST_COUNT = 300;
-const OTHER_COUNT = 100;
 const FEED_COUNT = 50;
 const DAY_MS = 24 * 3600e3;
 
@@ -86,11 +84,10 @@ function sitemapUrlset(entries) {
  *                     omit it to rewrite every day (a full rebuild).
  */
 export async function build({ changedDays } = {}) {
-  const [records, stats, state, otherRecords] = await Promise.all([
+  const [records, stats, state] = await Promise.all([
     readJsonl(FILES.releases),
     readJson(FILES.stats, { trackingSince: null, days: {}, hours: {} }),
     readJson(FILES.state, { gaps: [] }),
-    readJsonl(FILES.others),
   ]);
   // Newest first; if a model was appended twice, the later record wins.
   const sorted = [...new Map(records.map((r) => [r.id, r])).values()].sort(
@@ -150,16 +147,6 @@ export async function build({ changedDays } = {}) {
     path.join(FILES.site, 'sitemaps', 'bases.xml'),
     sitemapUrlset(bases.map((base) => ({ loc: `${ORIGIN}/base-model/qwen/${base.slug}/`, lastmod: base.latest.slice(0, 10) }))),
   );
-
-  // Uploads with no Qwen evidence: the newest few, and the bases they declare.
-  const others = [...new Map(otherRecords.map((r) => [r.id, r])).values()].sort(
-    (a, b) => Date.parse(b.t) - Date.parse(a.t),
-  );
-  await writeJson(path.join(FILES.siteData, 'others.json'), {
-    generatedAt,
-    count: others.length,
-    releases: others.slice(0, OTHER_COUNT),
-  });
 
   const ledgerDays = Object.keys(stats.days).sort().filter((date) => stats.days[date].otherBases);
   const otherBases = {};

@@ -12,7 +12,7 @@ import {
   getBases,
   getIndex,
   getOtherBases,
-  getOthers,
+  getOtherLedger,
   getMonths,
   getStats,
   listReleases,
@@ -52,6 +52,7 @@ const TYPES = {
 const PAGE_CACHE = 'public, max-age=600';
 const CANONICAL_HOST = process.env.CANONICAL_HOST || 'isitqwen.com';
 const PER_PAGE = 50;
+const OTHER_PER_PAGE = 50;
 const COMPRESSIBLE = new Set(['.json']); // the web server compresses the other text types itself
 const COMPRESSED_LIMIT = 24;
 const compressed = new Map(); // file -> { mtimeMs, body }
@@ -133,9 +134,16 @@ async function badgeRoute(res, id) {
   send(res, 200, 'image/svg+xml; charset=utf-8', badgeSvg(), { cache: 'public, max-age=3600' });
 }
 
-async function notQwenRoute(res) {
-  const [stats, others, ledger] = await Promise.all([getStats(), getOthers(), getOtherBases()]);
-  html(res, 200, notQwenPage({ stats, others, ledger }), { cache: PAGE_CACHE });
+async function notQwenRoute(res, params) {
+  const requested = Math.max(1, Number.parseInt(params.get('page'), 10) || 1);
+  const q = (params.get('q') || '').trim().slice(0, 100);
+  const [stats, ledger, all] = await Promise.all([getStats(), getOtherBases(), getOtherLedger()]);
+  const needle = q.toLowerCase();
+  const matches = needle ? all.filter((other) => other.id.toLowerCase().includes(needle)) : all;
+  const pages = Math.max(1, Math.ceil(matches.length / OTHER_PER_PAGE));
+  const page = Math.min(requested, pages);
+  const releases = matches.slice((page - 1) * OTHER_PER_PAGE, page * OTHER_PER_PAGE);
+  html(res, 200, notQwenPage({ stats, ledger, releases, total: matches.length, page, pages, q, oldest: all.at(-1)?.t ?? null }), { cache: PAGE_CACHE });
 }
 
 async function qwendexIndexRoute(res) {
@@ -232,7 +240,7 @@ async function handle(req, res) {
   }
 
   if (pathname === '/not-qwen') return redirect(res, '/not-qwen/');
-  if (pathname === '/not-qwen/') return notQwenRoute(res);
+  if (pathname === '/not-qwen/') return notQwenRoute(res, url.searchParams);
 
   if (pathname === '/qwendex') return redirect(res, '/qwendex/');
   if (pathname === '/qwendex/') return qwendexIndexRoute(res);

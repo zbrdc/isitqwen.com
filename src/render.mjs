@@ -595,14 +595,14 @@ function otherRow(other) {
 </li>`;
 }
 
-export function notQwenPage({ stats, others, ledger }) {
-  const total = stats?.total ?? { models: 0, qwen: 0 };
-  const checked = total.models;
-  const other = checked - total.qwen;
+export function notQwenPage({ stats, ledger, releases = [], total = 0, page = 1, pages = 1, q = '', oldest = null }) {
+  const totals = stats?.total ?? { models: 0, qwen: 0 };
+  const checked = totals.models;
+  const other = checked - totals.qwen;
   const share = checked > 0 ? (100 * other) / checked : 0;
   const since = stats?.trackingSince;
-  const list = others?.releases ?? [];
   const ledgerSince = ledger?.since ? formatDate(ledger.since) : null;
+  const searching = Boolean(q);
 
   const meanings = ledger
     ? `<ul class="meanings">
@@ -617,13 +617,10 @@ export function notQwenPage({ stats, others, ledger }) {
 ${dataTable(['Base model', 'Releases'], baseRows)}`
     : '<p class="muted">No base models have been counted yet.</p>';
 
-  const body = `<section class="section">
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>Models that are not Qwen</span></nav>
-<div class="section-head">
-<h1>Models that are not Qwen</h1>
-<p class="muted">${num(checked)} uploads checked${since ? ` since ${esc(formatDate(since))}` : ''}.</p>
-</div>
-<p class="lede">${num(other)} of them, ${pct(share)}, showed no evidence of being Qwen. That is not proof that they are not: it means nothing in the model card pointed to Qwen and, where the config file could be read, it did not either.</p>
+  // The explanation belongs on the first page; the rest is the list.
+  const intro =
+    page === 1 && !searching
+      ? `<p class="lede">${num(other)} of them, ${pct(share)}, showed no evidence of being Qwen. That is not proof that they are not: it means nothing in the model card pointed to Qwen and, where the config file could be read, it did not either.</p>
 
 <h2>What &ldquo;no evidence&rdquo; means here</h2>
 ${meanings}
@@ -631,16 +628,50 @@ ${meanings}
 
 <h2>What the rest is built on</h2>
 ${basesHtml}
+`
+      : '';
 
-<h2>Latest uploads with no Qwen evidence</h2>
-${list.length ? `<ol class="feed">\n${list.slice(0, 50).map(otherRow).join('\n')}\n</ol>` : '<p class="muted">Nothing recorded yet.</p>'}
+  const href = (target) => {
+    const qs = new URLSearchParams();
+    if (q) qs.set('q', q);
+    if (target > 1) qs.set('page', String(target));
+    const query = qs.toString();
+    return `/not-qwen/${query ? `?${query}` : ''}`;
+  };
+  const pager =
+    pages > 1
+      ? `<nav class="pager" aria-label="Pagination">
+${page > 1 ? `<a class="button" href="${esc(href(page - 1))}">Newer</a>` : ''}
+${page < pages ? `<a class="button" href="${esc(href(page + 1))}">Older</a>` : ''}
+</nav>`
+      : '';
+
+  const body = `<section class="section">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>Models that are not Qwen</span></nav>
+<div class="section-head">
+<h1>Models that are not Qwen</h1>
+<p class="muted">${num(checked)} uploads checked${since ? ` since ${esc(formatDate(since))}` : ''}.</p>
+</div>
+${intro}
+<h2>${searching ? 'Search results' : 'Uploads with no Qwen evidence'}</h2>
+<p class="muted">${num(total)} ${searching ? `matching &ldquo;${esc(q)}&rdquo;` : 'in the ledger'}${oldest && !searching ? `, the oldest from ${esc(formatDate(oldest))}` : ''}${pages > 1 ? ` &middot; page ${page} of ${pages}` : ''}.</p>
+<form class="check-form" action="/not-qwen/" method="get" role="search">
+<label class="visually-hidden" for="q">Search model ids</label>
+<input id="q" name="q" type="search" value="${esc(q)}" placeholder="Search model ids" autocomplete="off">
+<button type="submit" class="button button-primary">Search</button>
+</form>
+${releases.length ? `<ol class="feed">\n${releases.map(otherRow).join('\n')}\n</ol>` : '<p class="muted">Nothing matches.</p>'}
+${pager}
 <p class="more"><a href="/#check">Check a model</a> &middot; <a href="/methodology/">How a verdict is reached</a></p>
 </section>`;
 
   return layout({
-    title: 'Models that are not Qwen | Is It Qwen?',
+    title: `Models that are not Qwen${searching ? `: ${q}` : page > 1 ? `, page ${page}` : ''} | Is It Qwen?`,
     description: 'The Hugging Face uploads with no evidence of Qwen: how many there are, what they declare as their base models, and why that is not proof.',
-    canonical: `${ORIGIN}/not-qwen/`,
+    // A search is a view of the ledger, not a page of its own. Plain pages are each
+    // their own canonical page, so the deeper ones can be crawled.
+    canonical: searching || page === 1 ? `${ORIGIN}/not-qwen/` : `${ORIGIN}/not-qwen/?page=${page}`,
+    noindex: searching,
     body,
   });
 }

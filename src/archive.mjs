@@ -42,7 +42,35 @@ export async function getIndex() {
 export const getDay = (date) => readJson(path.join(DATA, 'days', `${date}.json`));
 export const getStats = () => readJson(path.join(DATA, 'stats.json'));
 
-export const getOthers = () => readJson(path.join(DATA, 'others.json'));
+const LEDGER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'others.jsonl');
+let ledgerCache = null; // { mtimeMs, value }
+
+/** The rolling ledger of uploads with no Qwen evidence, newest first. */
+export async function getOtherLedger() {
+  let stat;
+  try {
+    stat = await fs.stat(LEDGER);
+  } catch {
+    return [];
+  }
+  if (ledgerCache && ledgerCache.mtimeMs === stat.mtimeMs) return ledgerCache.value;
+  const value = [];
+  try {
+    for (const line of (await fs.readFile(LEDGER, 'utf8')).split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        value.push(JSON.parse(line));
+      } catch {
+        // A damaged line costs one upload, not the whole page.
+      }
+    }
+  } catch (err) {
+    console.error(`cannot read ${LEDGER}: ${err.message}`);
+    return ledgerCache ? ledgerCache.value : [];
+  }
+  ledgerCache = { mtimeMs: stat.mtimeMs, value };
+  return value;
+}
 export const getOtherBases = () => readJson(path.join(DATA, 'other-bases.json'));
 export const getMonths = () => readJson(path.join(DATA, 'months.json'));
 
