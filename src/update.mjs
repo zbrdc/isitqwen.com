@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// One ingest run: fetch the newest models, classify the ones not seen before,
+// append the Qwen ones to the store, and rebuild the site's data files.
+//
+// Run it hourly. The API returns at most 1000 models and cannot page back in
+// time, and 1000 models is roughly seven hours of uploads, so there is slack for
+// a few missed runs. A longer outage leaves a gap, which is recorded in the stats.
+import { classify, isQwenId, resolveQwenAncestry } from '../site/js/classify.js';
+import { build, FILES } from './build.mjs';
+import { getBases, getFingerprint, listNewest } from './hf.mjs';
+import { emptyDay, publicEvidence, recordModel } from './stats.mjs';
+import { appendJsonl, readJson, readJsonl, writeJson } from './store.mjs';
+import { mapLimit } from './util.mjs';
+
+const FETCH_LIMIT = Number(process.env.FETCH_LIMIT) || 1000;
+const FINGERPRINT_CONCURRENCY = 8;
+const NEGATIVE_TTL_MS = 24 * 3600e3; // how long to remember "this base declares nothing"
+const HOURS_KEPT = 14 * 24;
+const MARGIN_MS = 5 * 60 * 1000;
+
+const dayKey = (iso) => iso.slice(0, 10);
+const hourKey = (iso) => `${iso.slice(0, 13)}:00Z`;
+const warn = (message) => console.warn(`warning: ${message}`);
+
+async function main() {
+  const started = Date.now();
+  const [state, stats, lineageCache, stored] = await Promise.all([
+    readJson(FILES.state, { seen: [], coveredFrom: null, coveredTo: null, lastRunAt: null, gaps: [] }),
+    readJson(FILES.stats, { trackingSince: null, days: {}, hours: {} }),
+    readJson(FILES.lineage, {}),
+    readJsonl(FILES.releases),
+  ]);
+  const storedIds = new Set(stored.map((r) => r.id));
+
+  const fetched = await listNewest(FETCH_LIMIT);
+  if (fetched.length === 0) throw new Error('Hugging Face returned no models');
+  const times = fetched.map((m) => Date.parse(m.createdAt));
+  const oldest = fetched[times.indexOf(Math.min(...times))].createdAt;
+  const newest = fetched[times.indexOf(Math.max(...times))].createdAt;
+
+  // New = not in the previous fetch, and not older than what that fetch already covered.
+  const seen = new Set(state.seen);
+  const floor = state.coveredFrom ? Date.parse(state.coveredFrom) - MARGIN_MS : -Infinity;
+  const fresh = fetched
+    .filter((m) => !seen.has(m.id) && Date.parse(m.createdAt) > floor)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+
+  // Follow the base-model chain of bases that are not themselves named Qwen.
+  const lineage = new Map(Object.entries(lineageCache));
+  const lookupBases = async (id) => {
+    const hit = lineage.get(id);
+    if (hit && (hit.bases?.length || Date.now() - hit.at < NEGATIVE_TTL_MS)) return hit.bases;
+    let bases;
+    try {
+      bases = await getBases(id);
+    } catch (err) {
+      warn(`could not read base ${id}: ${err.message}`);
+      return null;
+    }
+    lineage.set(id, { bases, at: Date.now() });
+    return bases;
+  };
+  const baseIds = [
+    ...new Set(fresh.flatMap((m) => m.bases.map((b) => b.id)).filter((id) => !isQwenId(id))),
+  ];
+  const ancestry = await resolveQwenAncestry(baseIds, lookupBases, { cache: lineage });
+
+  // For repos that declare nothing, see what the config gives away.
+  const undeclared = fresh.filter((m) => m.bases.length === 0);
+  await mapLimit(undeclared, FINGERPRINT_CONCURRENCY, async (m) => {
+    m.fingerprint = await getFingerprint(m.id);
+  });
+
+  const records = [];
+  const changedDays = new Set();
+  for (const model of fresh) {
+    const result = classify(model, { lineage: ancestry });
+    const date = dayKey(model.createdAt);
+
+    const day = (stats.days[date] ??= emptyDay());
+    recordModel(day, model, result);
+    const hour = (stats.hours[hourKey(model.createdAt)] ??= { models: 0, qwen: 0 });
+    hour.models += 1;
+    if (result.verdict === 'yes') hour.qwen += 1;
+
+    if (result.verdict === 'yes' && !storedIds.has(model.id)) {
+      records.push({
+        id: model.id,
+        t: model.createdAt,
+        task: model.task || null,
+        tier: result.tier,
+        ev: publicEvidence(result.evidence),
+      });
+      changedDays.add(date);
+    }
+  }
+
+  // A hole between what the last fetch reached back to and where this one starts.
+  if (state.coveredFrom && Date.parse(oldest) > Date.parse(state.coveredFrom) + MARGIN_MS) {
+    state.gaps.push({ from: state.coveredFrom, to: oldest });
+    warn(`gap in coverage from ${state.coveredFrom} to ${oldest}`);
+  }
+  state.seen = fetched.map((m) => m.id);
+  state.coveredFrom = oldest;
+  state.coveredTo = newest;
+  state.lastRunAt = new Date().toISOString();
+  stats.trackingSince ??= oldest;
+
+  const hourCut = hourKey(new Date(Date.now() - HOURS_KEPT * 3600e3).toISOString());
+  for (const key of Object.keys(stats.hours)) {
+    if (key < hourCut) delete stats.hours[key];
+  }
+
+  // The archive is the one thing that cannot be re-fetched, so it goes first.
+  await appendJsonl(FILES.releases, records);
+  await writeJson(FILES.stats, stats);
+  await writeJson(FILES.lineage, Object.fromEntries(lineage));
+  await writeJson(FILES.state, state);
+  await build({ changedDays });
+
+  const qwen = records.length;
+  const share = fresh.length ? ((100 * qwen) / fresh.length).toFixed(1) : '0.0';
+  console.log(
+    [
+      `ingested ${fresh.length} new models, ${qwen} of them Qwen (${share}%)`,
+      `window ${oldest} .. ${newest}`,
+      `lineage lookups ${baseIds.length}, fingerprint probes ${undeclared.length}`,
+      `store holds ${stored.length + qwen} releases`,
+      `${((Date.now() - started) / 1000).toFixed(1)}s`,
+    ].join(' | '),
+  );
+}
+
+main().catch((err) => {
+  console.error(`update failed: ${err.stack || err}`);
+  process.exitCode = 1;
+});

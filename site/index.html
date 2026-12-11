@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Is It Qwen? Yes.</title>
+  <meta name="description" content="Every new model release, checked for Qwen. Most of them are. See the latest verdicts, check any model, and read the evidence.">
+  <link rel="canonical" href="https://isitqwen.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Is It Qwen?">
+  <meta property="og:title" content="Is It Qwen? Yes.">
+  <meta property="og:description" content="Every new model release, checked for Qwen. Most of them are.">
+  <meta property="og:url" content="https://isitqwen.com/">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#f4f1ea">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/big-shoulders-display-900.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/app.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://isitqwen.com/#website",
+        "url": "https://isitqwen.com/",
+        "name": "Is It Qwen?",
+        "description": "Every new model release, checked for Qwen.",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://isitqwen.com/#organization",
+        "name": "Is It Qwen?",
+        "url": "https://isitqwen.com/",
+        "description": "A satirical reference that labels new model releases that are Qwen."
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#feed">Skip to the latest releases</a>
+
+  <header class="masthead">
+    <a class="wordmark" href="/">isitqwen.com</a>
+    <nav aria-label="Primary">
+      <a href="#feed">Latest</a>
+      <a href="#check">Check</a>
+      <a href="#numbers">Numbers</a>
+      <a href="/methodology/">Method</a>
+      <a href="/about/">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-main">
+        <h1>Is it Qwen?</h1>
+        <p class="answer">Yes.</p>
+      </div>
+      <aside class="hero-index" aria-labelledby="index-label">
+        <h2 class="eyebrow" id="index-label">The Qwen Index</h2>
+        <p class="index-figure" id="index-share">&ndash;</p>
+        <p class="index-text" id="index-text">of new models on Hugging Face today were Qwen.</p>
+        <p class="index-bar" aria-hidden="true"><span id="index-fill"></span></p>
+        <p class="index-note" id="index-note"></p>
+      </aside>
+      <p class="latest" id="latest"><span class="label">Latest</span>Loading the newest release&hellip;</p>
+    </section>
+
+    <section class="section" id="feed" aria-labelledby="feed-title">
+      <div class="section-head">
+        <h2 id="feed-title">Latest releases</h2>
+        <p class="muted" id="feed-count">Loading&hellip;</p>
+      </div>
+      <div class="filters" id="filters" role="group" aria-label="Filter the feed"></div>
+      <ol class="feed" id="feed-list"></ol>
+      <div class="feed-foot">
+        <button type="button" class="button" id="load-more">Load older releases</button>
+        <p class="muted" id="feed-end" hidden></p>
+      </div>
+    </section>
+
+    <section class="section" id="check" aria-labelledby="check-title">
+      <div class="section-head">
+        <h2 id="check-title">Check a model</h2>
+        <p class="muted">Any public model on Hugging Face: its id, or a word from its name.</p>
+      </div>
+      <form class="check-form" id="check-form" role="search">
+        <label class="visually-hidden" for="check-input">Model id or name</label>
+        <input id="check-input" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="unsloth/Qwen3-8B, or just hermes">
+        <button type="submit" class="button button-primary">Check</button>
+      </form>
+      <div class="check-result" id="check-result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="section" id="numbers" aria-labelledby="numbers-title">
+      <div class="section-head">
+        <h2 id="numbers-title">Numbers</h2>
+        <p class="muted" id="numbers-note"></p>
+      </div>
+      <div class="numbers-grid">
+        <figure class="panel panel-wide">
+          <figcaption>Share of new models that were Qwen, by day</figcaption>
+          <div class="chart" id="chart" role="img" aria-label="Daily share of new models that were Qwen"></div>
+          <div class="chart-axis" aria-hidden="true"><span id="chart-from"></span><span id="chart-to"></span></div>
+        </figure>
+        <figure class="panel">
+          <figcaption>Most fine-tuned Qwen bases this week</figcaption>
+          <ol class="ranked" id="top-bases"></ol>
+        </figure>
+        <figure class="panel">
+          <figcaption>Who released the most Qwen this week</figcaption>
+          <ol class="ranked" id="top-orgs"></ol>
+        </figure>
+        <figure class="panel">
+          <figcaption>How we know</figcaption>
+          <ol class="ranked" id="tiers"></ol>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section prose" aria-labelledby="how-title">
+      <h2 id="how-title">How a verdict is reached</h2>
+      <p>Every hour, the newest uploads on Hugging Face are read and checked for Qwen. A model is
+        labelled when its repository declares a Qwen base model, when its base model is itself
+        Qwen, or when its config gives the architecture away. Only when none of that is available
+        does the name alone count, and the label says so.</p>
+      <p>When nothing points to Qwen, the verdict is &ldquo;no evidence found&rdquo;, not &ldquo;not
+        Qwen&rdquo;. Plenty of models say nothing about where they came from.</p>
+      <p class="links"><a href="/methodology/">Read the method</a><a href="/about/">About this site</a></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>A satire, but the evidence is real. Not affiliated with Qwen or Alibaba.</p>
+    <p>Data from the <a href="https://huggingface.co/docs/hub/api">Hugging Face API</a>. <span id="updated"></span></p>
+  </footer>
+
+  <noscript>
+    <p class="noscript">The short answer is yes. The feed and the checker need JavaScript to load.</p>
+  </noscript>
+</body>
+</html>

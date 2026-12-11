@@ -1,0 +1,6 @@
+node_modules/
+.env
+site/data/
+*.tmp
+access.txt
+docs/seo-audit.md

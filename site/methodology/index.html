@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How a verdict is reached | Is It Qwen?</title>
+  <meta name="description" content="How Is It Qwen? decides that a model is Qwen: declared base models, base-model lineage, config fingerprints, and what “no evidence found” means.">
+  <link rel="canonical" href="https://isitqwen.com/methodology/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Is It Qwen?">
+  <meta property="og:title" content="How a verdict is reached">
+  <meta property="og:description" content="The evidence behind every Is It Qwen? verdict, strongest first.">
+  <meta property="og:url" content="https://isitqwen.com/methodology/">
+  <meta name="theme-color" content="#f4f1ea">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <a class="wordmark" href="/">isitqwen.com</a>
+    <nav aria-label="Primary">
+      <a href="/#feed">Latest</a>
+      <a href="/#check">Check</a>
+      <a href="/#numbers">Numbers</a>
+      <a href="/methodology/" aria-current="page">Method</a>
+      <a href="/about/">About</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <article class="section prose">
+      <h1>How a verdict is reached</h1>
+      <p class="lede">A model is labelled Qwen when the evidence in its own repository says its
+        weights come from a Qwen model. The evidence is ranked, and the rank is shown with every
+        verdict.</p>
+
+      <h2>The evidence, strongest first</h2>
+      <ol>
+        <li><strong>From the Qwen org.</strong> The model is published by the <code>Qwen</code>
+          organisation on Hugging Face.</li>
+        <li><strong>Declared base.</strong> The repository declares a Qwen base model: a fine-tune,
+          merge, adapter or quantisation of it. This is the author&rsquo;s own statement, read from
+          the model card metadata.</li>
+        <li><strong>Qwen ancestry.</strong> The declared base is not named Qwen, but its own base
+          model is. The chain is followed up to three generations, so a fine-tune of a fine-tune of
+          Qwen still counts.</li>
+        <li><strong>Config fingerprint.</strong> <code>config.json</code> names a Qwen architecture
+          such as <code>qwen3</code>, or <code>adapter_config.json</code> names a Qwen base. This
+          catches models that declare nothing at all.</li>
+        <li><strong>Name or tag only.</strong> Nothing else is available; the name or a tag
+          mentions Qwen. This is the weakest tier and it can be wrong.</li>
+      </ol>
+      <p>A declared non-Qwen base is taken at its word. If a model says it is a fine-tune of Llama,
+        a Qwen name alone does not override that. A config fingerprint does.</p>
+      <p>Quantisations, adapters and merges all count. The question is where the weights come
+        from, not how they were packaged.</p>
+
+      <h2>What &ldquo;no evidence found&rdquo; means</h2>
+      <p>It means nothing in the repository points to Qwen. It does not mean the model is not
+        Qwen. A model can be a Qwen fine-tune and leave no trace: the base can be private, the
+        config can be missing, and the name can say nothing. Most models on Hugging Face are like
+        this, which is why the feed only shows the ones that were labelled.</p>
+
+      <h2>How the feed is built</h2>
+      <p>Every hour, the newest uploads on Hugging Face are read through its public API, and the
+        ones not seen before are classified. The API returns at most 1,000 models and cannot page
+        back in time, and 1,000 uploads is about seven hours, so the job has slack for a few missed
+        runs. A longer outage leaves a gap, which is recorded rather than hidden.</p>
+      <p>The archive begins when tracking began. It cannot be backfilled.</p>
+      <p>The checker on the <a href="/">home page</a> runs the same classifier in your browser,
+        live against Hugging Face, so it can judge models that are not in the archive yet.</p>
+
+      <h2>Limits</h2>
+      <ul>
+        <li>Name-only verdicts can be wrong in either direction.</li>
+        <li>The fingerprint reads <code>config.json</code> and <code>adapter_config.json</code>
+          only. A repository that ships nothing but a GGUF file is not fingerprinted.</li>
+        <li>The verdict is about lineage, not proportion: a merge that is five percent Qwen is
+          labelled the same as a straight fine-tune.</li>
+        <li>Only Hugging Face is covered.</li>
+      </ul>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <p>A satire, but the evidence is real. Not affiliated with Qwen or Alibaba.</p>
+    <p>Data from the <a href="https://huggingface.co/docs/hub/api">Hugging Face API</a>.</p>
+  </footer>
+</body>
+</html>
