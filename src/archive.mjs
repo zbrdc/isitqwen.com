@@ -110,19 +110,37 @@ export async function listReleases({ page = 1, perPage = 50, q, base, org, tier,
 
   if (q) {
     const needle = q.toLowerCase();
-    const dates = new Set();
+    // The index already holds every id and the day it is filed under, so the
+    // matches are counted and paged from the index alone. Only the days that
+    // hold the requested page are read; a broad search no longer reads the
+    // whole archive to show one page of it.
+    const idsByDate = new Map(); // date -> matching ids, in index order
+    let total = 0;
     for (const [id, date] of index.idDates) {
-      if (id.toLowerCase().includes(needle)) dates.add(date);
+      if (!id.toLowerCase().includes(needle)) continue;
+      total += 1;
+      if (!idsByDate.has(date)) idsByDate.set(date, []);
+      idsByDate.get(date).push(id);
     }
-    const matched = [];
-    for (const date of dates) {
+    const releases = [];
+    let offset = 0;
+    for (const date of index.dates) {
+      const ids = idsByDate.get(date);
+      if (!ids) continue;
+      if (offset + ids.length <= skip) {
+        offset += ids.length;
+        continue;
+      }
+      const wanted = new Set(ids);
       const day = await getDay(date);
       for (const release of day?.releases ?? []) {
-        if (release.id.toLowerCase().includes(needle)) matched.push(release);
+        if (!wanted.has(release.id)) continue;
+        if (offset >= skip && releases.length < perPage) releases.push(release);
+        offset += 1;
       }
+      if (releases.length >= perPage) break;
     }
-    matched.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
-    return { releases: matched.slice(skip, skip + perPage), total: matched.length, windowed: false };
+    return { releases, total, windowed: false };
   }
 
   const filtered = Boolean(base || org || tier || task);
