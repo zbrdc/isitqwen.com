@@ -51,15 +51,20 @@ const TYPES = {
   '.xml': 'application/xml; charset=utf-8',
 };
 
+// The analytics tag sends its hits to more than one Google address and picks
+// between them itself. Every one has to be allowed, or a hit is dropped.
+const ANALYTICS =
+  'https://*.google-analytics.com https://analytics.google.com https://www.google.com https://stats.g.doubleclick.net https://www.googletagmanager.com';
+
 // No inline scripts: the analytics snippet is served as /js/gtag.js, so this needs no hashes.
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com",
   // app.js sets style attributes on the bars and meters it draws.
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://www.googletagmanager.com https://www.google-analytics.com",
+  `img-src 'self' data: ${ANALYTICS}`,
   "font-src 'self'",
-  "connect-src 'self' https://huggingface.co https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com",
+  `connect-src 'self' https://huggingface.co ${ANALYTICS}`,
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'self'",
