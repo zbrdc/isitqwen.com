@@ -218,6 +218,7 @@ a:hover {
 }
 
 .index-figure {
+  margin-top: 0.12em;
   font: 900 clamp(4rem, 9vw, 7.5rem)/0.85 var(--display);
 }
 
