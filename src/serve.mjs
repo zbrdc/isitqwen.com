@@ -226,6 +226,8 @@ async function handle(req, res) {
     if (id !== rest) return redirect(res, `/model/${id}`);
     return modelRoute(res, id);
   }
+  // The conventional sitemap address leads to the index the build writes.
+  if (pathname === '/sitemap.xml') return redirect(res, '/sitemaps.xml');
   if (pathname === '/models') return redirect(res, `/models/${url.search}`);
   if (pathname === '/models/') return archiveRoute(res, url.searchParams);
 
