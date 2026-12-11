@@ -50,25 +50,30 @@ test('the not-Qwen page keeps the honest wording and escapes ids', () => {
   const html = notQwenPage({
     stats: { trackingSince: '2026-12-10T19:43:53.000Z', total: { models: 1000, qwen: 300 } },
     releases: [{ id: 'x/<script>alert(1)</script>', t: '2026-12-11T01:00:00.000Z', b: ['<b>base</b>'] }],
-    total: 1,
+    total: 698,
     ledger: { since: '2026-12-11', declared: 400, none: 300, bases: [{ id: '<i>x</i>', count: 3 }] },
   });
   assert.ok(!html.includes('<script>alert(1)</script>'));
   assert.ok(!html.includes('<b>base</b>'));
   assert.match(html, /700 of them, 70\.0%, showed no evidence/);
   assert.match(html, /That is not proof that they are not/);
+  assert.match(html, /2 of those uploads are no longer listed by Hugging Face, so they are not in the ledger/);
+  assert.doesNotMatch(notQwenPage({ stats: { total: { models: 1000, qwen: 300 } }, ledger: null, releases: [], total: 700 }), /no longer listed/);
+  assert.match(notQwenPage({ stats: { total: { models: 3, qwen: 1 } }, ledger: null, releases: [], total: 1 }), /One of those uploads is no longer listed by Hugging Face, so it is not in the ledger/);
 });
 
 test('the not-Qwen list pages through the ledger and keeps searches out of the index', () => {
   const releases = [2, 3].map((i) => ({ id: `org/model-${i}`, t: '2026-12-11T01:00:00.000Z' }));
   const searched = notQwenPage({ stats: { total: { models: 10, qwen: 3 } }, ledger: null, releases, total: 5, page: 2, pages: 3, q: 'model' });
+  assert.doesNotMatch(searched, /no longer listed/);
   assert.match(searched, /href="\/not-qwen\/\?q=model">Newer<\/a>/);
   assert.match(searched, /href="\/not-qwen\/\?q=model&amp;page=3"/);
   assert.match(searched, /<meta name="robots" content="noindex, follow">/);
   assert.match(searched, /org\/model-2/);
   assert.doesNotMatch(searched, /What &ldquo;no evidence&rdquo; means here/);
 
-  const first = notQwenPage({ stats: { total: { models: 10, qwen: 3 } }, ledger: null, releases, total: 5, page: 1, pages: 3 });
+  const first = notQwenPage({ stats: { total: { models: 10, qwen: 3 } }, ledger: null, releases, total: 7, page: 1, pages: 3 });
+  assert.doesNotMatch(first, /no longer listed/);
   assert.match(first, /<h2>What &ldquo;no evidence&rdquo; means here<\/h2>/);
   assert.match(first, /<link rel="canonical" href="https:\/\/isitqwen\.com\/not-qwen\/">/);
   assert.match(first, /href="\/not-qwen\/\?page=2"/);

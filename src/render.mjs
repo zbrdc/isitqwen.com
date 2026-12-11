@@ -602,6 +602,9 @@ export function notQwenPage({ stats, ledger, releases = [], total = 0, page = 1,
   const share = checked > 0 ? (100 * other) / checked : 0;
   const since = stats?.trackingSince;
   const ledgerSince = ledger?.since ? formatDate(ledger.since) : null;
+  // Uploads that were counted as no-evidence but are no longer listed by
+  // Hugging Face cannot be in the ledger; say so rather than leave a gap.
+  const unlisted = q ? 0 : Math.max(0, other - total);
   const searching = Boolean(q);
 
   const meanings = ledger
@@ -655,6 +658,7 @@ ${page < pages ? `<a class="button" href="${esc(href(page + 1))}">Older</a>` : '
 ${intro}
 <h2>${searching ? 'Search results' : 'Uploads with no Qwen evidence'}</h2>
 <p class="muted">${num(total)} ${searching ? `matching &ldquo;${esc(q)}&rdquo;` : 'in the ledger'}${oldest && !searching ? `, the oldest from ${esc(formatDate(oldest))}` : ''}${pages > 1 ? ` &middot; page ${page} of ${pages}` : ''}.</p>
+${unlisted ? `<p class="muted">${unlisted === 1 ? 'One of those uploads is' : `${num(unlisted)} of those uploads are`} no longer listed by Hugging Face, so ${unlisted === 1 ? 'it is' : 'they are'} not in the ledger.</p>` : ''}
 <form class="check-form" action="/not-qwen/" method="get" role="search">
 <label class="visually-hidden" for="q">Search model ids</label>
 <input id="q" name="q" type="search" value="${esc(q)}" placeholder="Search model ids" autocomplete="off">
