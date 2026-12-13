@@ -33,16 +33,17 @@ const summary = {
 
 test('an issue fills in its figures and leaves no placeholder behind', () => {
   const html = qwendexIssuePage({ issue: ISSUES[0], summary, updatedAt: '2026-12-11T04:00:00.000Z' });
-  assert.match(html, /1,000 models were uploaded to Hugging Face/);
+  assert.match(html, /1,000 uploads appeared on Hugging Face/);
   assert.match(html, /300 of them, 30\.0%, carry evidence/);
-  assert.doesNotMatch(html, /\{\w+\}/);
+  // schema.org's own {search_term_string} template is not a figure to fill.
+  assert.doesNotMatch(html, /\{(?!search_term_string\})\w+\}/);
   assert.match(html, /<link rel="canonical" href="https:\/\/isitqwen\.com\/qwendex\/2026-12\/">/);
   assert.match(html, /"@type":"Article"/);
   assert.match(html, /<h2>What the rest of Hugging Face is built on<\/h2>/);
   assert.match(html, /500 of them declare one that is not Qwen, and between them they name 12 different ones/);
   // Every issue, not just the first, must have a figure for every placeholder.
   for (const issue of ISSUES) {
-    assert.doesNotMatch(qwendexIssuePage({ issue, summary, updatedAt: '2026-12-11T04:00:00.000Z' }), /\{\w+\}/);
+    assert.doesNotMatch(qwendexIssuePage({ issue, summary, updatedAt: '2026-12-11T04:00:00.000Z' }), /\{(?!search_term_string\})\w+\}/);
   }
 });
 

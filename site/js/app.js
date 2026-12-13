@@ -108,6 +108,7 @@ function evidenceNodes(ev) {
 
 const state = {
   releases: [],
+  archiveTotal: 0,
   ids: new Set(),
   loadedDays: new Set(),
   days: [],
@@ -252,8 +253,10 @@ function renderFeed() {
   for (const release of rows.slice(0, state.visible)) fragment.append(releaseRow(release));
   $('#feed-list').replaceChildren(fragment);
 
+  const unfiltered = state.filters.kind === 'all' && state.filters.tier === 'all' && state.filters.task === 'all';
+  const total = unfiltered ? Math.max(rows.length, state.archiveTotal) : rows.length;
   $('#feed-count').textContent = rows.length
-    ? `${num(Math.min(rows.length, state.visible))} of ${num(rows.length)} shown, newest first`
+    ? `${num(Math.min(rows.length, state.visible))} of ${num(total)} shown, newest first`
     : state.releases.length
       ? 'Nothing matches those filters.'
       : 'No releases recorded yet.';
@@ -504,7 +507,8 @@ function refreshTimes() {
   for (const node of document.querySelectorAll('time[datetime]')) {
     node.textContent = `${node.dataset.prefix || ''}${timeAgo(node.getAttribute('datetime'))}`;
   }
-  if (state.stats) $('#updated').textContent = `Updated ${timeAgo(state.stats.generatedAt)}.`;
+  const updated = $('#updated');
+  if (state.stats && updated) updated.textContent = `Updated ${timeAgo(state.stats.generatedAt)}.`;
 }
 
 // The second view of the feed: what the rest of Hugging Face is built on.
@@ -577,6 +581,7 @@ async function init() {
   try {
     const [latest, stats] = await Promise.all([loadJson('/data/latest.json'), loadJson('/data/stats.json')]);
     state.stats = stats;
+    state.archiveTotal = latest.count ?? stats.total?.qwen ?? 0;
     state.days = stats.days;
     addReleases(latest.releases);
     renderHero();

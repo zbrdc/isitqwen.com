@@ -41,6 +41,7 @@ export async function getIndex() {
 }
 
 export const getDay = (date) => readJson(path.join(DATA, 'days', `${date}.json`));
+export const getOfficial = () => readJson(path.join(DATA, 'official.json'));
 export const getStats = () => readJson(path.join(DATA, 'stats.json'));
 
 const LEDGER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'others.jsonl');

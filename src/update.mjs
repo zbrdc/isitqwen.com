@@ -8,6 +8,7 @@
 import { classify, fingerprintFacts, isQwenId, resolveQwenAncestry } from '../site/js/classify.js';
 import { build, FILES } from './build.mjs';
 import { getBases, getFingerprint, listNewest } from './hf.mjs';
+import { newOfficialReleases } from './official.mjs';
 import { emptyDay, publicEvidence, recordModel } from './stats.mjs';
 import { appendJsonl, readJson, readJsonl, writeJson, writeJsonl } from './store.mjs';
 import { mapLimit } from './util.mjs';
@@ -117,6 +118,22 @@ async function main() {
     }
   }
 
+  // The Qwen organisation's own releases. They are archived but not counted in
+  // the daily tallies: the Qwendex measures the stream of uploads, and this is
+  // the publisher's back catalogue. A failure here must not cost the hour's feed.
+  const archived = new Set([...storedIds, ...records.map((r) => r.id)]);
+  const qwen = records.length; // the stream's Qwen releases; the publisher's are counted apart
+  let official = 0;
+  try {
+    for (const record of await newOfficialReleases({ storedIds: archived })) {
+      records.push(record);
+      changedDays.add(dayKey(record.t));
+      official += 1;
+    }
+  } catch (err) {
+    warn(`could not read the Qwen organisation's releases: ${err.message}`);
+  }
+
   // Releases stored before facts were collected get one probe, a few per run.
   const missing = stored.filter((r) => !('fp' in r)).slice(0, BACKFILL_LIMIT);
   await mapLimit(missing, FINGERPRINT_CONCURRENCY, async (record) => {
@@ -155,14 +172,13 @@ async function main() {
   await writeJson(FILES.state, state);
   await build({ changedDays });
 
-  const qwen = records.length;
   const share = fresh.length ? ((100 * qwen) / fresh.length).toFixed(1) : '0.0';
   console.log(
     [
       `ingested ${fresh.length} new models, ${qwen} of them Qwen (${share}%)`,
       `window ${oldest} .. ${newest}`,
-      `lineage lookups ${baseIds.length}, config probes ${candidates.length}, backfilled ${missing.length}, no evidence ${others.length}`,
-      `store holds ${stored.length + qwen} releases`,
+      `lineage lookups ${baseIds.length}, config probes ${candidates.length}, backfilled ${missing.length}, no evidence ${others.length}, official ${official}`,
+      `store holds ${stored.length + qwen + official} releases`,
       `${((Date.now() - started) / 1000).toFixed(1)}s`,
     ].join(' | '),
   );

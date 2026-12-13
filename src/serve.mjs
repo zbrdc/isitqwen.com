@@ -11,27 +11,39 @@ import {
   canonicalId,
   findRelease,
   getBases,
+  getDay,
   getIndex,
   getOtherBases,
   getOtherLedger,
   getMonths,
+  getOfficial,
   getStats,
   listReleases,
   relatedReleases,
   summarizeMonth,
 } from './archive.mjs';
 import { ISSUES } from './qwendex.mjs';
+import { describeEvidence } from '../site/js/classify.js';
 import {
+  aboutPage,
   archivePage,
   badgeSvg,
   baseHubPage,
   basePage,
+  dayPage,
+  homePage,
+  methodologyPage,
   modelPage,
+  noEvidencePage,
   notFoundPage,
   notQwenPage,
+  officialPage,
   qwendexIndexPage,
   qwendexIssuePage,
+  releasesIndexPage,
 } from './render.mjs';
+import { classifyLive, LiveBusy } from './live.mjs';
+import { cardPng } from './ogimage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const PORT = Number(process.env.PORT) || 4173;
@@ -75,9 +87,13 @@ const PAGE_CACHE = 'public, max-age=600';
 const CANONICAL_HOST = process.env.CANONICAL_HOST || 'isitqwen.com';
 const PER_PAGE = 50;
 const OTHER_PER_PAGE = 50;
+const HOME_FEED = 50;
+const DAY_PER_PAGE = 100;
 const COMPRESSIBLE = new Set(['.json']); // the web server compresses the other text types itself
 const COMPRESSED_LIMIT = 24;
 const compressed = new Map(); // file -> { mtimeMs, body }
+const CARD_LIMIT = 500;
+const cards = new Map(); // id -> { at, body }
 
 function send(res, status, type, body, { cache = 'no-cache', location, headers } = {}) {
   const buffer = Buffer.isBuffer(body) ? body : Buffer.from(body);
@@ -128,17 +144,118 @@ async function modelRoute(res, id) {
     return notFound(res, { title: 'No such model', message: 'A model page lives at /model/<organisation>/<name>.' });
   }
   const release = await findRelease(id);
-  if (!release) {
-    // Hugging Face ids are case-sensitive; a mistyped capitalisation still leads to the page.
-    const canonical = await canonicalId(id);
-    if (canonical) return redirect(res, `/model/${canonical}`);
+  if (release) {
+    html(res, 200, modelPage(release, await relatedReleases(release)), { cache: PAGE_CACHE });
+    return;
+  }
+  // Hugging Face ids are case-sensitive; a mistyped capitalisation still leads to the page.
+  const canonical = await canonicalId(id);
+  if (canonical) return redirect(res, `/model/${canonical}`);
+
+  // Not in the archive: ask Hugging Face now, so every public model has a verdict.
+  let live;
+  try {
+    live = await classifyLive(id);
+  } catch (err) {
+    if (err instanceof LiveBusy) {
+      return html(res, 503, notFoundPage({ title: 'Busy', message: 'Too many models are being checked at once. Try again in a moment.' }), {
+        headers: { 'Retry-After': '30' },
+      });
+    }
+    throw err;
+  }
+  if (live.status === 'missing') {
     return notFound(res, {
-      title: 'Not in the archive',
-      message: `${id} has not been classified yet. The checker can look at it now.`,
+      title: 'No such model',
+      message: `${id} is not a public model on Hugging Face, so there is nothing to check.`,
       checkId: id,
     });
   }
-  html(res, 200, modelPage(release, await relatedReleases(release)), { cache: PAGE_CACHE });
+  if (live.status === 'error') {
+    return html(res, 503, notFoundPage({ title: 'Hugging Face could not be reached', message: `${id} could not be checked just now. Try again in a moment.` }), {
+      headers: { 'Retry-After': '60' },
+    });
+  }
+  // A live page is an answer, so it is cached for longer than an archived one.
+  if (live.status === 'none') return html(res, 200, noEvidencePage({ id, ...live }), { cache: 'public, max-age=900' });
+  html(res, 200, modelPage(live.release, []), { cache: 'public, max-age=900' });
+}
+
+async function homeRoute(res, params) {
+  const [latest, stats, rest, index] = await Promise.all([
+    listReleases({ perPage: HOME_FEED }),
+    getStats(),
+    getOtherBases(),
+    getIndex(),
+  ]);
+  html(
+    res,
+    200,
+    homePage({ latest, stats, rest, view: params.get('view') === 'rest' ? 'rest' : 'qwen', officialCount: index.official ?? 0 }),
+    { cache: PAGE_CACHE },
+  );
+}
+
+/** Every model the Qwen organisation itself has published. */
+async function officialRoute(res) {
+  const official = await getOfficial();
+  html(res, 200, officialPage({ releases: official?.releases ?? [] }), { cache: PAGE_CACHE });
+}
+
+async function releasesIndexRoute(res) {
+  const [index, stats] = await Promise.all([getIndex(), getStats()]);
+  const days = index.dates.map((date) => ({ date, count: index.counts[date] ?? 0 }));
+  html(
+    res,
+    200,
+    releasesIndexPage({
+      days,
+      stats,
+      trackingSince: stats?.trackingSince,
+      officialCount: index.official ?? 0,
+      officialSince: index.officialSince ?? null,
+    }),
+    { cache: PAGE_CACHE },
+  );
+}
+
+async function dayRoute(res, date, params) {
+  const index = await getIndex();
+  if (!index.dates.includes(date)) {
+    return notFound(res, {
+      title: 'No record for that day',
+      message: `There is no record of Qwen releases on ${date}.`,
+    });
+  }
+  const [day, stats] = await Promise.all([getDay(date), getStats()]);
+  const releases = day?.releases ?? [];
+  const pages = Math.max(1, Math.ceil(releases.length / DAY_PER_PAGE));
+  const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1);
+  if (page > pages) {
+    return notFound(res, {
+      title: 'No such page of that day',
+      message: `${date} has ${pages} ${pages === 1 ? 'page' : 'pages'} of releases. Page ${page} does not exist.`,
+    });
+  }
+  const at = index.dates.indexOf(date);
+  const statsDay = (stats?.days ?? []).find((entry) => entry.date === date) ?? null;
+  html(
+    res,
+    200,
+    dayPage({
+      date,
+      releases: releases.slice((page - 1) * DAY_PER_PAGE, page * DAY_PER_PAGE),
+      total: releases.length,
+      page,
+      pages,
+      next: index.dates[at - 1] ?? null,
+      prev: index.dates[at + 1] ?? null,
+      statsDay,
+      trackingSince: stats?.trackingSince,
+      officialOnly: Boolean(stats?.trackingSince && date < stats.trackingSince.slice(0, 10) && releases.every((release) => release.tier === 'official')),
+    }),
+    { cache: PAGE_CACHE },
+  );
 }
 
 async function archiveRoute(res, params) {
@@ -164,8 +281,13 @@ async function archiveRoute(res, params) {
       message: `${searched ? 'That search has' : 'The archive has'} ${pages} ${pages === 1 ? 'page' : 'pages'} of releases. Page ${page} does not exist.`,
     });
   }
-  const stats = await getStats();
-  html(res, 200, archivePage({ result, page, perPage: PER_PAGE, params: query, trackingSince: stats?.trackingSince }));
+  const [stats, index] = await Promise.all([getStats(), getIndex()]);
+  const days = index.dates.slice(0, 14).map((date) => ({ date, count: index.counts[date] ?? 0 }));
+  html(
+    res,
+    200,
+    archivePage({ result, page, perPage: PER_PAGE, params: query, trackingSince: stats?.trackingSince, days, officialCount: index.official ?? 0 }),
+  );
 }
 
 async function baseHubRoute(res) {
@@ -182,6 +304,49 @@ async function baseRoute(res, slug) {
   }
   const result = await listReleases({ perPage: 200, base: base.id, maxDays: 60 });
   html(res, 200, basePage({ base, result }), { cache: PAGE_CACHE });
+}
+
+async function cardRoute(res, id) {
+  if (!/^[^/]+\/[^/]+$/.test(id)) return notFound(res, { title: 'No such model', message: 'A model page lives at /model/<organisation>/<name>.' });
+  const cached = cards.get(id);
+  if (cached) {
+    // A card holds its verdict for as long as a live one does.
+    if (Date.now() - cached.at < 3600e3) return send(res, 200, 'image/png', cached.body, { cache: 'public, max-age=3600' });
+    cards.delete(id);
+  }
+
+  let verdict;
+  let detail;
+  const release = await findRelease(id);
+  if (release) {
+    verdict = release.tier === 'name' ? 'name' : 'yes';
+    detail = describeEvidence(release.ev[0]);
+  } else {
+    const canonical = await canonicalId(id);
+    if (canonical) return redirect(res, `/og/${canonical}.png`);
+    let live;
+    try {
+      live = await classifyLive(id);
+    } catch {
+      live = { status: 'error' };
+    }
+    if (live.status === 'ok') {
+      verdict = live.release.tier === 'name' ? 'name' : 'yes';
+      detail = describeEvidence(live.release.ev[0]);
+    } else if (live.status === 'none') {
+      verdict = 'none';
+      const bases = (live.model?.bases ?? []).map((base) => base.id);
+      detail = bases.length ? `declares ${bases.join(' and ')} as its base model` : 'declares no base model';
+    } else {
+      // Nothing to draw a card about: the site's own card will do.
+      return send(res, 200, 'image/png', await fs.readFile(path.join(ROOT, 'og.png')), { cache: 'public, max-age=300' });
+    }
+  }
+
+  const body = cardPng({ id, verdict, detail });
+  if (cards.size >= CARD_LIMIT) cards.delete(cards.keys().next().value);
+  cards.set(id, { at: Date.now(), body });
+  send(res, 200, 'image/png', body, { cache: 'public, max-age=3600' });
 }
 
 async function badgeRoute(res, id) {
@@ -246,6 +411,8 @@ async function staticFile(res, pathname) {
     const cache = relative.startsWith('/data/') ? 'no-cache' : 'public, max-age=300';
     const gzipped = COMPRESSIBLE.has(extension) && stat.size > 1024 && /\bgzip\b/.test(String(res.req.headers['accept-encoding'] || ''));
     const headers = { ...validators(stat, gzipped ? '-gzip' : ''), Vary: 'Accept-Encoding' };
+    // The JSON is fetched by scripts; it is not a page to index.
+    if (relative.startsWith('/data/')) headers['X-Robots-Tag'] = 'noindex';
     // The client is up to date: say so without reading the file.
     if (isFresh(res.req, headers.ETag, headers['Last-Modified'])) {
       res.writeHead(304, { 'Cache-Control': cache, ...headers });
@@ -288,6 +455,8 @@ async function handle(req, res) {
 
   if (pathname === '/api/ping') return send(res, 200, 'text/plain; charset=utf-8', 'isitqwen ok\n');
 
+  if (pathname === '/') return homeRoute(res, url.searchParams);
+
   if (pathname.startsWith('/model/')) {
     const rest = pathname.slice('/model/'.length);
     const id = rest.replace(/\/+$/, '');
@@ -296,6 +465,8 @@ async function handle(req, res) {
   }
   // The conventional sitemap address leads to the index the build writes.
   if (pathname === '/sitemap.xml') return redirect(res, '/sitemaps.xml');
+  if (pathname === '/qwen') return redirect(res, '/qwen/');
+  if (pathname === '/qwen/') return officialRoute(res);
   if (pathname === '/models') return redirect(res, `/models/${url.search}`);
   if (pathname === '/models/') return archiveRoute(res, url.searchParams);
 
@@ -312,6 +483,27 @@ async function handle(req, res) {
   if (pathname === '/not-qwen') return redirect(res, '/not-qwen/');
   if (pathname === '/not-qwen/') return notQwenRoute(res, url.searchParams);
 
+  if (pathname === '/about') return redirect(res, '/about/');
+  if (pathname === '/about/') return html(res, 200, aboutPage(), { cache: PAGE_CACHE });
+
+  if (pathname === '/methodology') return redirect(res, '/methodology/');
+  if (pathname === '/methodology/') {
+    const stats = await getStats();
+    return html(res, 200, methodologyPage({ stats }), { cache: PAGE_CACHE });
+  }
+
+  if (pathname === '/releases') return redirect(res, '/releases/');
+  if (pathname === '/releases/') return releasesIndexRoute(res);
+  if (pathname.startsWith('/releases/')) {
+    const rest = pathname.slice('/releases/'.length);
+    if (!rest.endsWith('/')) return redirect(res, `/releases/${rest}/`);
+    const date = rest.slice(0, -1);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return notFound(res, { title: 'No such day', message: 'A day lives at /releases/<year>-<month>-<day>/.' });
+    }
+    return dayRoute(res, date, url.searchParams);
+  }
+
   if (pathname === '/qwendex') return redirect(res, '/qwendex/');
   if (pathname === '/qwendex/') return qwendexIndexRoute(res);
   if (pathname.startsWith('/qwendex/')) {
@@ -323,6 +515,8 @@ async function handle(req, res) {
     }
     return qwendexIssueRoute(res, month);
   }
+
+  if (pathname.startsWith('/og/') && pathname.endsWith('.png')) return cardRoute(res, pathname.slice('/og/'.length, -'.png'.length));
 
   if (pathname.startsWith('/badge/') && pathname.endsWith('.svg')) return badgeRoute(res, pathname.slice('/badge/'.length, -'.svg'.length));
 

@@ -1,6 +1,7 @@
 // Server-rendered pages: a model, the archive, the base-model hubs, the badge.
 // All text that comes from Hugging Face goes through `esc` or `code`.
 import { RELATION_PHRASES, TIER_LABELS } from '../site/js/classify.js';
+import { ABOUT, FAQ, METHOD } from './content.mjs';
 
 const ORIGIN = 'https://isitqwen.com';
 // Google Tag Manager, as high in the head as it goes.
@@ -9,6 +10,7 @@ const TAG_MANAGER = `<script async src="https://www.googletagmanager.com/gtm.js?
 const NAV = [
   ['/#feed', 'Latest', 'latest'],
   ['/models/', 'Archive', 'archive'],
+  ['/qwen/', 'Official', 'official'],
   ['/#check', 'Check', 'check'],
   ['/#numbers', 'Numbers', 'numbers'],
   ['/methodology/', 'Method', 'method'],
@@ -28,8 +30,10 @@ const hasPage = (release) => Boolean(release.tier);
 
 const numberFormat = new Intl.NumberFormat('en');
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
+const shortDateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const num = (n) => numberFormat.format(n);
 const formatDate = (iso) => dateFormat.format(new Date(iso));
+const shortDate = (date) => shortDateFormat.format(new Date(`${date}T00:00:00Z`));
 
 /** A model id as a link to Hugging Face; anything else stays plain text. */
 const refLink = (ref) => (looksLikeId(ref) ? `<a href="${esc(hfUrl(ref))}" rel="noopener">${esc(ref)}</a>` : esc(ref));
@@ -135,7 +139,62 @@ function releaseRow(release) {
 </li>`;
 }
 
-export function layout({ title, description, canonical, active = '', body, jsonLd = '', noindex = false }) {
+/** The path to a page, for the line under its title in a search result. */
+const breadcrumbList = (items) =>
+  JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, path], index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name,
+      item: /^https?:/.test(path) ? path : `${ORIGIN}${path}`,
+    })),
+  });
+
+/** The site and who runs it, on every page, under ids the other nodes can point at. */
+const SITE_NODES = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${ORIGIN}/#website`,
+      url: `${ORIGIN}/`,
+      name: 'Is It Qwen?',
+      description: 'Every new model release on Hugging Face, checked for Qwen.',
+      inLanguage: 'en',
+      publisher: { '@id': `${ORIGIN}/#organization` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${ORIGIN}/?check={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@type': 'Organization',
+      '@id': `${ORIGIN}/#organization`,
+      name: 'Is It Qwen?',
+      url: `${ORIGIN}/`,
+      email: 'dev@isitqwen.com',
+      sameAs: ['https://github.com/zbrdc/isitqwen.com'],
+    },
+  ],
+}).replace(/</g, '\\u003c');
+
+export function layout({
+  title,
+  description,
+  canonical,
+  active = '',
+  body,
+  jsonLd = '',
+  noindex = false,
+  ogType = 'article',
+  head = '',
+  breadcrumbs = [],
+  image = 'https://isitqwen.com/og.png',
+  imageAlt = 'Is It Qwen? Yes. A satire, but the evidence is real.',
+}) {
   const nav = NAV.map(([href, label, key]) => {
     const external = href.startsWith('http');
     return `<a href="${href}"${external ? ' rel="noopener"' : ''}${key === active ? ' aria-current="page"' : ''}>${label}</a>`;
@@ -149,21 +208,24 @@ ${TAG_MANAGER}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
-${noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta property="og:type" content="article">
+${noindex ? '<meta name="robots" content="noindex, follow">\n' : '<meta name="robots" content="index, follow, max-image-preview:large">\n'}<meta property="og:type" content="${ogType}">
 <meta property="og:site_name" content="Is It Qwen?">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(canonical)}">
-<meta property="og:image" content="https://isitqwen.com/og.png">
+<meta property="og:image" content="${esc(image)}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Is It Qwen? Yes. A satire, but the evidence is real.">
+<meta property="og:image:alt" content="${esc(imageAlt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f4f1ea">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Is It Qwen?" href="/feed.xml">
+<link rel="alternate" type="application/feed+json" title="Is It Qwen?" href="/feed.json">
 <link rel="stylesheet" href="/css/styles.css">
-${jsonLd ? `<script type="application/ld+json">${jsonLd.replace(/</g, '\\u003c')}</script>\n` : ''}</head>
+${head}
+${jsonLd ? `<script type="application/ld+json">${jsonLd.replace(/</g, '\\u003c')}</script>\n` : ''}${breadcrumbs.length > 1 ? `<script type="application/ld+json">${breadcrumbList(breadcrumbs).replace(/</g, '\\u003c')}</script>\n` : ''}<script type="application/ld+json">${SITE_NODES}</script>
+</head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="masthead">
@@ -178,7 +240,7 @@ ${body}
 <footer class="footer">
 <p>A satire, but the evidence is real. Not affiliated with Qwen or Alibaba.</p>
 <p>Data from the <a href="https://huggingface.co/docs/hub/api">Hugging Face API</a>.</p>
-<p><a href="/qwendex/">The Qwendex</a> &middot; <a href="/not-qwen/">Models that are not Qwen</a> &middot; <a href="/models/">Archive</a> &middot; <a href="/about/">Contact</a> &middot; <a href="https://github.com/zbrdc/isitqwen.com" rel="noopener">Source</a></p>
+<p><a href="/qwendex/">The Qwendex</a> &middot; <a href="/not-qwen/">Models that are not Qwen</a> &middot; <a href="/models/">Archive</a> &middot; <a href="/releases/">By day</a> &middot; <a href="/about/">Contact</a> &middot; <a href="/llms.txt">For AI assistants</a> &middot; <a href="https://github.com/zbrdc/isitqwen.com" rel="noopener">Source</a></p>
 </footer>
 </body>
 </html>
@@ -204,6 +266,8 @@ export function modelPage(release, related) {
         datePublished: release.t,
         dateModified: checked,
         mainEntityOfPage: url,
+        image: `${ORIGIN}/og.png`,
+        about: { '@type': 'Organization', '@id': 'https://huggingface.co/Qwen', name: 'Qwen', url: 'https://huggingface.co/Qwen' },
         author: { '@id': `${ORIGIN}/#organization` },
         publisher: { '@id': `${ORIGIN}/#organization` },
       },
@@ -244,6 +308,7 @@ ${rows}
 </tbody>
 </table>
 </div>
+<p class="muted">Every verdict is reached the same way, and the evidence is ranked: <a href="/methodology/">how a verdict is reached</a>.</p>
 
 <h2>Facts</h2>
 <dl class="facts">
@@ -251,6 +316,7 @@ ${rows}
 <dt>Publisher</dt><dd><a href="${esc(hfUrl(org))}" rel="noopener">${esc(org)}</a></dd>
 <dt>Released</dt><dd><time datetime="${esc(release.t)}">${esc(formatDate(release.t))}</time></dd>
 ${release.task ? `<dt>Task</dt><dd>${esc(release.task.replace(/-/g, ' '))}</dd>\n` : ''}<dt>Checked</dt><dd><time datetime="${esc(checked)}">${esc(formatDate(checked))}</time></dd>
+<dt>That day</dt><dd><a href="/releases/${esc(release.t.slice(0, 10))}/">Every Qwen release on ${esc(formatDate(release.t))}</a></dd>
 </dl>
 
 <h2>Related models</h2>
@@ -262,7 +328,17 @@ ${nameOnly ? '<h2>Badge</h2>\n<p class="muted">There is no badge for a name-only
 </article>`;
 
   // A name-only match is a page you can read, not one search engines should rank.
-  return layout({ title: `${title} | Is It Qwen?`, description, canonical: url, active: 'archive', body, jsonLd, noindex: nameOnly });
+  return layout({
+    title: `${title} | Is It Qwen?`,
+    description,
+    canonical: url,
+    active: 'archive',
+    body,
+    jsonLd,
+    noindex: nameOnly,
+    image: `${ORIGIN}/og/${encodeId(release.id)}.png`,
+    imageAlt: `${title} ${summary(release)}`,
+  });
 }
 
 function pageHref(params, page) {
@@ -307,15 +383,15 @@ ${bases.length > rows.length ? `<p class="muted">The ${num(rows.length)} most co
     canonical: `${ORIGIN}/models/?view=rest`,
     active: 'archive',
     body,
+    breadcrumbs: [['Is It Qwen?', '/'], ['Qwen releases', '/models/'], ['What the rest of Hugging Face is built on', '/models/?view=rest']],
   });
 }
 
-export function archivePage({ result, page, perPage, params, trackingSince, view = 'releases', rest = null }) {
+export function archivePage({ result, page, perPage, params, trackingSince, view = 'releases', rest = null, days = [], officialCount = 0 }) {
   if (view === 'rest') return restPage(rest);
   const { releases, total, windowed } = result;
   const shown = releases.length;
   const lastPage = Math.max(1, Math.ceil(total / perPage));
-  const since = trackingSince ? ` since ${formatDate(trackingSince)}` : '';
   const filters = [
     params.q && ['Search', params.q],
     params.base && ['Base model', params.base],
@@ -325,6 +401,23 @@ export function archivePage({ result, page, perPage, params, trackingSince, view
   ].filter(Boolean);
 
   const filtered = filters.length > 0;
+  const dayTable =
+    !filtered && page === 1 && days.length
+      ? `<h2>By day</h2>\n${dataTable(['Day', 'Qwen releases'], days.map((day) => [`<a href="/releases/${esc(day.date)}/">${esc(formatDate(day.date))}</a>`, num(day.count)]))}\n<p class="more"><a href="/releases/">Every day of the archive</a></p>`
+      : '';
+  const itemList = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Qwen releases',
+    url: `${ORIGIN}/models/`,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    about: { '@id': `${ORIGIN}/#organization` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: total,
+      itemListElement: releases.map((release, index) => ({ '@type': 'ListItem', position: index + 1, url: ORIGIN + modelPath(release.id), name: release.id })),
+    },
+  });
   const pager =
     page > 1 || page < lastPage
       ? `<nav class="pager" aria-label="Pagination">
@@ -336,8 +429,8 @@ ${page < lastPage ? `<a class="button" href="${esc(pageHref(params, page + 1))}"
   const body = `<section class="section">
 ${viewTabs('releases')}
 <div class="section-head">
-<h1>Archive</h1>
-<p class="muted">${num(total)} ${windowed ? 'matching releases in the last 30 days' : `releases labelled Qwen${since}`}.</p>
+<h1>Qwen releases</h1>
+<p class="muted">${num(total)} ${windowed ? 'matching releases in the last 30 days' : 'releases labelled Qwen, newest first'}.${!filtered && officialCount ? ` Including <a href="/qwen/">${num(officialCount)} from the Qwen organisation itself</a>.` : ''}</p>
 </div>
 <form class="check-form" action="/models/" method="get" role="search">
 <label class="visually-hidden" for="q">Search model ids</label>
@@ -348,17 +441,21 @@ ${params.base ? `<input type="hidden" name="base" value="${esc(params.base)}">` 
 ${filters.length ? `<p class="filters-note">${filters.map(([label, value]) => `${esc(label)}: <strong>${esc(value)}</strong>`).join(' &middot; ')} &middot; <a href="/models/">clear</a></p>` : ''}
 ${shown ? `<ol class="feed">\n${releases.map(releaseRow).join('\n')}\n</ol>` : '<p class="muted">Nothing matches.</p>'}
 ${pager}
+${dayTable}
 </section>`;
 
   return layout({
     title: 'Archive of Qwen releases | Is It Qwen?',
-    description: `Every model release labelled Qwen${since}, newest first.`,
+    description: `Every model release labelled Qwen, newest first${officialCount ? `, including the Qwen organisation’s own releases` : ''}.`,
     // A search or a filter is a view of the archive, not a page of its own. Plain
     // pages are each their own canonical page, so the deeper ones can be crawled.
     canonical: filtered ? `${ORIGIN}/models/` : page > 1 ? `${ORIGIN}/models/?page=${page}` : `${ORIGIN}/models/`,
     noindex: filtered,
     active: 'archive',
     body,
+    jsonLd: filtered ? '' : itemList,
+    ogType: 'website',
+    breadcrumbs: filtered ? [] : [['Is It Qwen?', '/'], ['Qwen releases', '/models/']],
   });
 }
 
@@ -393,12 +490,33 @@ ${latest.map(releaseRow).join('\n')}
 <p class="more"><a href="/models/">Browse the full archive</a></p>
 </section>`;
 
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Qwen fine-tunes',
+    url: `${ORIGIN}/base-model/qwen/`,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: bases.length,
+      itemListElement: bases.slice(0, 250).map((base, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: `${ORIGIN}/base-model/qwen/${base.slug}/`,
+        name: base.id,
+      })),
+    },
+  });
+
   return layout({
     title: 'Qwen fine-tunes: models based on Qwen | Is It Qwen?',
     description: `The Qwen base models behind ${num(total)} new releases, and the models fine-tuned, merged, adapted or quantized from them.`,
     canonical: `${ORIGIN}/base-model/qwen/`,
     active: 'archive',
     body,
+    jsonLd,
+    ogType: 'website',
+    breadcrumbs: [['Is It Qwen?', '/'], ['Qwen fine-tunes', '/base-model/qwen/']],
   });
 }
 
@@ -418,12 +536,69 @@ ${shown ? `<ol class="feed">\n${result.releases.map(releaseRow).join('\n')}\n</o
 <p class="more"><a href="/models/?base=${encodeURIComponent(base.id)}">Browse the archive filtered by this base</a></p>
 </section>`;
 
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `${name} fine-tunes`,
+    url: `${ORIGIN}/base-model/qwen/${base.slug}/`,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: base.count,
+      itemListElement: result.releases.map((release, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: ORIGIN + modelPath(release.id),
+        name: release.id,
+      })),
+    },
+  });
+
   return layout({
     title: `${name} fine-tunes | Is It Qwen?`,
     description: `${num(base.count)} models based on ${base.id}, with the evidence for each.`,
     canonical: `${ORIGIN}/base-model/qwen/${base.slug}/`,
     active: 'archive',
     body,
+    jsonLd,
+    ogType: 'website',
+    breadcrumbs: [['Is It Qwen?', '/'], ['Qwen fine-tunes', '/base-model/qwen/'], [`${name} fine-tunes`, `/base-model/qwen/${base.slug}/`]],
+  });
+}
+
+/** A model checked on demand that showed nothing: an answer, not a page to index. */
+export function noEvidencePage({ id, model, checkedAt }) {
+  const [org, name] = id.split('/');
+  const url = `${ORIGIN}/model/${encodeId(id)}`;
+  const bases = model?.bases ?? [];
+  const what = bases.length
+    ? `It declares ${bases.map((base) => refLink(base.id)).join(' and ')} as its base model, and neither that nor any config file names a Qwen architecture.`
+    : 'No base model is declared, and no config file names a Qwen architecture.';
+  const body = `<article class="section model">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span><a href="/models/">Archive</a></span><span>${esc(org)}</span></nav>
+<p class="eyebrow">${esc(org)}</p>
+<h1>Is ${esc(name)} a Qwen model?</h1>
+<p class="verdict"><span class="stamp stamp--no">No evidence</span><span class="verdict-text">No evidence found.</span></p>
+<p class="lede">Nothing in the repository of ${esc(id)} points to Qwen. ${what} That is not proof that it is not Qwen: a model can be a Qwen fine-tune and say nothing about it.</p>
+<h2>Facts</h2>
+<dl class="facts">
+<dt>Model</dt><dd><a href="${esc(hfUrl(id))}" rel="noopener">${esc(id)}</a></dd>
+<dt>Publisher</dt><dd><a href="${esc(hfUrl(org))}" rel="noopener">${esc(org)}</a></dd>
+${model?.createdAt ? `<dt>Released</dt><dd><time datetime="${esc(model.createdAt)}">${esc(formatDate(model.createdAt))}</time></dd>\n` : ''}<dt>Checked</dt><dd><time datetime="${esc(checkedAt)}">${esc(formatDate(checkedAt))}</time></dd>
+</dl>
+<h2>What &ldquo;no evidence found&rdquo; means</h2>
+<p>It means exactly that, and nothing more. The base model can be left out of the model card, and a config file can be rewritten or missing. The <a href="/methodology/">method</a> describes every kind of evidence and its limits, and the <a href="/not-qwen/">other side of the ledger</a> counts the uploads that showed none.</p>
+<p class="more"><a href="/models/">Browse the archive of Qwen releases</a> &middot; <a href="/releases/">Qwen releases by day</a></p>
+</article>`;
+  return layout({
+    title: `Is ${name} a Qwen model? No evidence found.`,
+    description: `Nothing in the repository of ${id} points to Qwen: no Qwen base model is declared, and no config file names a Qwen architecture.`,
+    canonical: url,
+    active: 'archive',
+    body,
+    noindex: true,
+    image: `${ORIGIN}/og/${encodeId(id)}.png`,
+    imageAlt: `Is ${name} a Qwen model? No evidence found.`,
   });
 }
 
@@ -434,6 +609,450 @@ export function notFoundPage({ title, message, checkId }) {
 <p>${checkId ? `<a href="/?check=${encodeURIComponent(checkId)}">Check this model now</a>, or <a href="/models/">browse the archive</a>.` : '<a href="/models/">Browse the archive</a>.'}</p>
 </section>`;
   return layout({ title: `${title} | Is It Qwen?`, description: message, canonical: `${ORIGIN}/`, noindex: true, body });
+}
+
+/* The home page, the day pages, and the two prose pages. Everything a visitor
+   or a crawler reads is in the HTML: the scripts only take over from there. */
+
+const HOME_FEED = 50;
+const monthFormat = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthName = (month) => monthFormat.format(new Date(`${month}-01T00:00:00Z`));
+
+/** A share as text, or a dash when there is nothing to divide by. */
+const ratio = (part, whole) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : '–');
+
+/** The bars and counts the home page draws, in the markup app.js expects to find. */
+function rankedList(rows, label, max = 10) {
+  if (!rows?.length) return '<li class="muted">Nothing yet.</li>';
+  const top = rows[0][1] || 1;
+  return rows
+    .slice(0, max)
+    .map(
+      ([key, count]) =>
+        `<li><span class="name">${label(key)}</span><span class="count">${num(count)}</span><span class="meter" aria-hidden="true"><span style="width:${Math.round((100 * count) / top)}%"></span></span></li>`,
+    )
+    .join('\n');
+}
+
+/** Text without markup, for structured data. */
+const ENTITIES = { '&ldquo;': '“', '&rdquo;': '”', '&rsquo;': '’', '&lt;': '<', '&gt;': '>', '&amp;': '&', '&middot;': '·' };
+const plainText = (html) =>
+  String(html)
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(?:ldquo|rdquo|rsquo|lt|gt|amp|middot);/g, (entity) => ENTITIES[entity])
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export function homePage({ latest, stats, rest = null, view = 'qwen', officialCount = 0 }) {
+  const releases = latest?.releases ?? [];
+  const archiveTotal = latest?.total ?? 0;
+  const today = stats?.today ?? { date: null, models: 0, qwen: 0 };
+  const total = stats?.total ?? { models: 0, qwen: 0 };
+  const last24h = stats?.last24h ?? { models: 0, qwen: 0 };
+  const week = stats?.week ?? { models: 0, qwen: 0, topBases: [], topOrgs: [], tiers: [] };
+  const days = (stats?.days ?? []).slice(-30);
+  const since = stats?.trackingSince ?? null;
+  const share = today.models ? Math.round((100 * today.qwen) / today.models) : null;
+  const newest = releases[0] ?? null;
+  const isRest = view === 'rest' && Boolean(rest);
+
+  const note = [
+    `Last 24 hours: ${ratio(last24h.qwen, last24h.models)}`,
+    `Since ${since ? shortDate(since.slice(0, 10)) : 'the start'}: ${num(total.qwen)} of ${num(total.models)} (${ratio(total.qwen, total.models)})`,
+  ].join('\n');
+  const latestLine = newest
+    ? `<span class="label">Latest</span><a href="${esc(modelPath(newest.id))}">${esc(newest.id)}</a>, ${esc(formatDate(newest.t))}: ${evidenceHtml(newest.ev[0])}.`
+    : '<span class="label">Latest</span>Nothing recorded yet.';
+  const chartBars = days
+    .map((day) => {
+      const value = day.models ? Math.round((100 * day.qwen) / day.models) : 0;
+      const label = `${day.date}: ${num(day.qwen)} of ${num(day.models)} new models were Qwen (${value}%)`;
+      return `<span class="bar" style="height:${Math.max(value, 1)}%" title="${esc(label)}"></span>`;
+    })
+    .join('\n');
+  const chartLabel = days.length
+    ? `Daily share of new models that were Qwen, ${days.length} day${days.length === 1 ? '' : 's'}. Latest: ${ratio(days.at(-1).qwen, days.at(-1).models)} on ${days.at(-1).date}.`
+    : 'Daily share of new models that were Qwen.';
+  const restRows = (rest?.bases ?? []).slice(0, 25).map((base) => [base.id, base.count]);
+  const restHtml = `<p class="muted" id="rest-count">${
+    rest?.bases?.length
+      ? `${num(rest.bases.length)} base models, named by ${num(rest.declared ?? 0)} uploads with no Qwen evidence${rest.since ? ` since ${esc(formatDate(rest.since))}` : ''}.`
+      : 'No base models have been counted yet.'
+  }</p>
+<ol class="ranked" id="rest-list">${rankedList(restRows, refLink)}</ol>
+<p class="more"><a href="/models/?view=rest" id="rest-all">See all base models</a> &middot; <a href="/not-qwen/">See the uploads with no Qwen evidence</a></p>`;
+
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${ORIGIN}/#latest`,
+    name: 'Latest Qwen releases',
+    url: `${ORIGIN}/`,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    about: { '@id': `${ORIGIN}/#organization` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: archiveTotal,
+      itemListElement: releases.map((release, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: ORIGIN + modelPath(release.id),
+        name: release.id,
+      })),
+    },
+  });
+
+  const body = `<section class="hero">
+<div class="hero-main">
+<h1>Is it Qwen?</h1>
+<p class="answer">Yes.</p>
+</div>
+<aside class="hero-index" aria-labelledby="index-label">
+<h2 class="eyebrow" id="index-label">The Qwendex</h2>
+<p class="index-figure" id="index-share">${share === null ? '&ndash;' : `${share}%`}</p>
+<p class="index-text" id="index-text">${today.models ? `${num(today.qwen)} of ${num(today.models)} new models on Hugging Face today were Qwen.` : 'No models recorded yet today.'}</p>
+<p class="index-bar" aria-hidden="true"><span id="index-fill" style="width:${share ?? 0}%"></span></p>
+<p class="index-note" id="index-note">${esc(note)}</p>
+<p class="index-more"><a href="/qwendex/">Read the monthly Qwendex</a></p>
+</aside>
+<p class="latest" id="latest">${latestLine}</p>
+</section>
+
+<section class="section" id="feed" aria-labelledby="feed-title">
+<div class="section-head">
+<h2 id="feed-title">${isRest ? 'What the rest of Hugging Face is built on' : 'Latest Qwen releases'}</h2>
+<p class="muted" id="feed-count"${isRest ? ' hidden' : ''}>${releases.length ? `${num(releases.length)} of ${num(archiveTotal)} shown, newest first` : 'No releases recorded yet.'}</p>
+</div>
+<p class="lede">Every new model release on Hugging Face, checked for Qwen${since ? ` since ${esc(formatDate(since))}` : ''}. ${num(archiveTotal)} releases are archived, each with the evidence that decided it${officialCount ? `, including ${num(officialCount)} from the Qwen organisation itself` : ''}.</p>
+<div class="views" id="feed-views" role="group" aria-label="What to show">
+<button type="button" class="view" data-view="qwen" aria-pressed="${!isRest}">Qwen releases</button>
+<button type="button" class="view" data-view="rest" aria-pressed="${isRest}">What the rest of Hugging Face is built on</button>
+</div>
+<div class="filters" id="filters" role="group" aria-label="Filter the feed"${isRest ? ' hidden' : ''}></div>
+<ol class="feed" id="feed-list"${isRest ? ' hidden' : ''}>
+${releases.map(releaseRow).join('\n')}
+</ol>
+<div id="rest"${isRest ? '' : ' hidden'}>
+${isRest ? restHtml : '<p class="muted" id="rest-count"></p>\n<ol class="ranked" id="rest-list"></ol>\n<p class="more"><a href="/models/?view=rest" id="rest-all">See all base models</a> &middot; <a href="/not-qwen/">See the uploads with no Qwen evidence</a></p>'}
+</div>
+<div class="feed-foot"${isRest ? ' hidden' : ''}>
+<button type="button" class="button" id="load-more">Load older releases</button>
+<a href="/models/">Browse the full archive</a>
+<p class="muted" id="feed-end" hidden></p>
+</div>
+</section>
+
+<section class="section" id="check" aria-labelledby="check-title">
+<div class="section-head">
+<h2 id="check-title">Check a model</h2>
+<p class="muted">Any public model on Hugging Face: its id, or a word from its name.</p>
+</div>
+<form class="check-form" id="check-form" role="search">
+<label class="visually-hidden" for="check-input">Model id or name</label>
+<input id="check-input" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="unsloth/Qwen3-8B, or just hermes">
+<button type="submit" class="button button-primary">Check</button>
+</form>
+<div class="check-result" id="check-result" role="status" aria-live="polite"></div>
+</section>
+
+<section class="section" id="numbers" aria-labelledby="numbers-title">
+<div class="section-head">
+<h2 id="numbers-title">Numbers</h2>
+<p class="muted" id="numbers-note">Last seven days: ${num(week.qwen)} of ${num(week.models)} new models were Qwen (${ratio(week.qwen, week.models)}).</p>
+</div>
+<div class="numbers-grid">
+<figure class="panel panel-wide">
+<figcaption>Share of new models that were Qwen, by day</figcaption>
+<div class="chart" id="chart" role="img" aria-label="${esc(chartLabel)}">${chartBars}</div>
+<div class="chart-axis" aria-hidden="true"><span id="chart-from">${days.length ? esc(shortDate(days[0].date)) : ''}</span><span id="chart-to">${days.length ? esc(shortDate(days.at(-1).date)) : ''}</span></div>
+</figure>
+<figure class="panel">
+<figcaption>Most fine-tuned Qwen bases this week</figcaption>
+<ol class="ranked" id="top-bases">${rankedList(week.topBases, refLink)}</ol>
+</figure>
+<figure class="panel">
+<figcaption>Who released the most Qwen this week</figcaption>
+<ol class="ranked" id="top-orgs">${rankedList(week.topOrgs, (org) => `<a href="https://huggingface.co/${encodeURIComponent(org)}" rel="noopener">${esc(org)}</a>`)}</ol>
+</figure>
+<figure class="panel">
+<figcaption>How we know</figcaption>
+<ol class="ranked" id="tiers">${rankedList(week.tiers, (tier) => esc(TIER_LABELS[tier] || tier))}</ol>
+</figure>
+</div>
+<p class="more"><a href="/models/?view=rest">What the rest of Hugging Face is built on</a></p>
+</section>
+
+<section class="section prose" aria-labelledby="how-title">
+<h2 id="how-title">How a verdict is reached</h2>
+<p>Every hour, the newest uploads on Hugging Face are read and checked for Qwen. A model is
+labelled when its repository declares a Qwen base model, when its base model is itself
+Qwen, or when its config gives the architecture away. Only when none of that is available
+does the name alone count, and the label says so.</p>
+<p>When nothing points to Qwen, the verdict is &ldquo;no evidence found&rdquo;, not &ldquo;not
+Qwen&rdquo;. Plenty of models say nothing about where they came from.</p>
+<p class="links"><a href="/methodology/">Read the method</a><a href="/qwen/">Official Qwen releases</a><a href="/releases/">Qwen releases by day</a><a href="/not-qwen/">Models that are not Qwen</a><a href="/about/">About this site</a></p>
+</section>`;
+
+  return layout({
+    title: 'Is It Qwen? Yes. Every new Qwen release, checked.',
+    description:
+      'Every new model release on Hugging Face, checked for Qwen. See the latest Qwen releases, check any model, and read the evidence behind every verdict.',
+    canonical: `${ORIGIN}/`,
+    body,
+    jsonLd,
+    ogType: 'website',
+    noindex: isRest,
+    head: `<link rel="preload" href="/fonts/big-shoulders-display-900.woff2" as="font" type="font/woff2" crossorigin>
+<script type="module" src="/js/app.js"></script>`,
+  });
+}
+
+export function releasesIndexPage({ days, stats = null, trackingSince = null, officialCount = 0, officialSince = null }) {
+  const counted = new Map((stats?.days ?? []).map((day) => [day.date, day]));
+  const months = new Map();
+  for (const day of days) {
+    const month = day.date.slice(0, 7);
+    if (!months.has(month)) months.set(month, []);
+    months.get(month).push(day);
+  }
+  const sections = [...months]
+    .map(([month, list]) => {
+      const rows = list.map((day) => {
+        const thatDay = counted.get(day.date);
+        return [
+          `<a href="/releases/${esc(day.date)}/"><time datetime="${esc(day.date)}">${esc(formatDate(day.date))}</time></a>`,
+          num(day.count),
+          thatDay?.models ? ratio(thatDay.qwen, thatDay.models) : '&ndash;',
+        ];
+      });
+      return `<h2>${esc(monthName(month))}</h2>\n${dataTable(['Day', 'Qwen releases', 'Share of that day&rsquo;s uploads'], rows)}`;
+    })
+    .join('\n');
+
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Qwen releases by day',
+    url: `${ORIGIN}/releases/`,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: days.length,
+      itemListElement: days.slice(0, 250).map((day, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: `${ORIGIN}/releases/${day.date}/`,
+        name: `Qwen releases on ${formatDate(day.date)}`,
+      })),
+    },
+  });
+
+  const body = `<section class="section">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>Qwen releases by day</span></nav>
+<h1>Qwen releases by day</h1>
+<p class="lede">Every day of the archive, with the number of releases labelled Qwen and the share of that day&rsquo;s Hugging Face uploads that were Qwen.${trackingSince ? ` Tracking began on ${esc(formatDate(trackingSince))}.` : ''}${officialSince && trackingSince && officialSince < trackingSince ? ' Days before tracking began hold only the Qwen organisation&rsquo;s own releases.' : ''}</p>
+${sections}
+<p class="more"><a href="/models/">Browse the whole archive</a> &middot; <a href="/qwen/">Official Qwen releases</a> &middot; <a href="/qwendex/">The Qwendex</a> &middot; <a href="/methodology/">How a verdict is reached</a></p>
+</section>`;
+
+  return layout({
+    title: 'Qwen releases by day | Is It Qwen?',
+    description:
+      'Every day of the Qwen release archive: how many releases were labelled Qwen, and what share of that day’s Hugging Face uploads they were.',
+    canonical: `${ORIGIN}/releases/`,
+    active: 'archive',
+    body,
+    jsonLd,
+    ogType: 'website',
+    breadcrumbs: [['Is It Qwen?', '/'], ['Qwen releases by day', '/releases/']],
+  });
+}
+
+/** Every model the Qwen organisation itself has published, newest first, by year. */
+export function officialPage({ releases }) {
+  const total = releases.length;
+  const first = releases.at(-1)?.t ?? null;
+  const years = new Map();
+  for (const release of releases) {
+    const year = release.t.slice(0, 4);
+    if (!years.has(year)) years.set(year, []);
+    years.get(year).push(release);
+  }
+  const sections = [...years]
+    .map(([year, list]) => `<h2>${esc(year)}</h2>\n<ol class="feed">\n${list.map(releaseRow).join('\n')}\n</ol>`)
+    .join('\n');
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Official Qwen releases',
+    url: `${ORIGIN}/qwen/`,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    about: { '@id': `${ORIGIN}/#organization` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: total,
+      itemListElement: releases.slice(0, 250).map((release, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: ORIGIN + modelPath(release.id),
+        name: release.id,
+      })),
+    },
+  });
+  const body = `<section class="section">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>Official Qwen releases</span></nav>
+<div class="section-head">
+<h1>Official Qwen releases</h1>
+<p class="muted">${num(total)} ${total === 1 ? 'release' : 'releases'} from the Qwen organisation${first ? `, ${esc(formatDate(first))} to ${esc(formatDate(releases[0].t))}` : ''}.</p>
+</div>
+<p class="lede">Every model the Qwen organisation has published on Hugging Face, newest first. These are the releases everything else in the archive is built on: the fine-tunes, merges, adapters and quantisations of them.</p>
+<p>A release is listed here because the Qwen organisation published it, which is the strongest evidence there is. The <a href="/methodology/">method</a> explains how the rest of the archive is judged, and <a href="/qwendex/">the Qwendex</a> measures the uploads built on these models.</p>
+${total ? sections : '<p class="muted">Nothing recorded yet.</p>'}
+<p class="more"><a href="/models/">The archive</a> &middot; <a href="/releases/">Qwen releases by day</a> &middot; <a href="/methodology/">How a verdict is reached</a></p>
+</section>`;
+  return layout({
+    title: 'Official Qwen releases: every model from the Qwen team | Is It Qwen?',
+    description: `Every model the Qwen organisation has released on Hugging Face, newest first${total ? `: ${num(total)} releases, ${formatDate(first)} to ${formatDate(releases[0].t)}` : ''}, each with its date and the base model it declares.`,
+    canonical: `${ORIGIN}/qwen/`,
+    active: 'official',
+    body,
+    jsonLd,
+    ogType: 'website',
+    breadcrumbs: [['Is It Qwen?', '/'], ['Official Qwen releases', '/qwen/']],
+  });
+}
+
+export function dayPage({ date, releases, total, page = 1, pages = 1, prev = null, next = null, statsDay = null, trackingSince = null, officialOnly = false }) {
+  const url = `${ORIGIN}/releases/${date}/`;
+  const share = statsDay?.models ? ratio(statsDay.qwen, statsDay.models) : null;
+  const href = (target) => (target > 1 ? `/releases/${date}/?page=${target}` : `/releases/${date}/`);
+  const pager =
+    pages > 1
+      ? `<nav class="pager" aria-label="Pagination">
+${page > 1 ? `<a class="button" href="${href(page - 1)}">Newer</a>` : ''}
+${page < pages ? `<a class="button" href="${href(page + 1)}">Older</a>` : ''}
+</nav>`
+      : '';
+  const dayNav = `<nav class="pager" aria-label="Neighbouring days">
+${next ? `<a class="button" href="/releases/${esc(next)}/">Newer day: ${esc(formatDate(next))}</a>` : ''}
+${prev ? `<a class="button" href="/releases/${esc(prev)}/">Older day: ${esc(formatDate(prev))}</a>` : ''}
+</nav>`;
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `Qwen releases on ${formatDate(date)}`,
+    url,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    about: { '@id': `${ORIGIN}/#organization` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: total,
+      itemListElement: releases.map((release, index) => ({
+        '@type': 'ListItem',
+        position: (page - 1) * releases.length + index + 1,
+        url: ORIGIN + modelPath(release.id),
+        name: release.id,
+      })),
+    },
+  });
+
+  const body = `<section class="section">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span><a href="/releases/">Qwen releases by day</a></span><span>${esc(formatDate(date))}</span></nav>
+<div class="section-head">
+<h1>Qwen releases on ${esc(formatDate(date))}</h1>
+<p class="muted">${officialOnly ? `${num(total)} ${total === 1 ? 'release' : 'releases'} from the Qwen organisation` : `${num(total)} ${total === 1 ? 'release' : 'releases'} labelled Qwen${share ? `, ${share} of the ${num(statsDay.models)} uploads checked that day` : ''}`}.</p>
+</div>
+<p class="lede">${officialOnly ? `The Qwen organisation&rsquo;s own releases on ${esc(formatDate(date))}, newest first, each with the evidence that decided it. The hourly feed began on ${esc(formatDate(trackingSince))}, so no other uploads are recorded for this date.` : `Every model release on Hugging Face that carried evidence of being Qwen on ${esc(formatDate(date))}, newest first, each with the evidence that decided it.`}</p>
+${releases.length ? `<ol class="feed">\n${releases.map(releaseRow).join('\n')}\n</ol>` : '<p class="muted">Nothing was recorded that day.</p>'}
+${pager}
+${dayNav}
+<p class="more"><a href="/qwen/">Official Qwen releases</a> &middot; <a href="/releases/">Every day</a> &middot; <a href="/models/">The whole archive</a> &middot; <a href="/qwendex/">The Qwendex</a> &middot; <a href="/methodology/">How a verdict is reached</a></p>
+</section>`;
+
+  return layout({
+    title: `Qwen releases on ${formatDate(date)} | Is It Qwen?`,
+    description: officialOnly
+      ? `The ${num(total)} releases from the Qwen organisation on ${formatDate(date)}, each with the evidence that decided it.`
+      : `The ${num(total)} model releases labelled Qwen on ${formatDate(date)}, each with the evidence that decided it${share ? ', and the share of that day’s uploads that were Qwen' : ''}.`,
+    canonical: page > 1 ? `${url}?page=${page}` : url,
+    active: 'archive',
+    body,
+    jsonLd,
+    ogType: 'website',
+    breadcrumbs: [
+      ['Is It Qwen?', '/'],
+      ['Qwen releases by day', '/releases/'],
+      [`Qwen releases on ${formatDate(date)}`, `/releases/${date}/`],
+    ],
+  });
+}
+
+export function aboutPage() {
+  const sections = ABOUT.sections.map((section) => `<h2>${esc(section.heading)}</h2>\n${section.html}`).join('\n\n');
+  const body = `<article class="section prose">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>About</span></nav>
+<h1>${esc(ABOUT.title)}</h1>
+<p class="lede">${esc(ABOUT.lede)}</p>
+<p>Thousands of models are uploaded to Hugging Face every day, and a large share of them are
+Qwen: fine-tunes, merges, adapters and quantisations of a small family of base models. This
+site labels them as they appear, so that nobody has to read a model card to find out.</p>
+${sections}
+</article>`;
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: ABOUT.title,
+    url: `${ORIGIN}/about/`,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    mainEntity: { '@id': `${ORIGIN}/#organization` },
+  });
+  return layout({
+    title: ABOUT.title,
+    description: ABOUT.description,
+    canonical: `${ORIGIN}/about/`,
+    active: 'about',
+    body,
+    jsonLd,
+    ogType: 'website',
+    breadcrumbs: [['Is It Qwen?', '/'], ['About', '/about/']],
+  });
+}
+
+export function methodologyPage({ stats = null } = {}) {
+  const figures = {
+    share: stats?.total?.models ? `${((100 * stats.total.qwen) / stats.total.models).toFixed(1)}%` : '–',
+    checked: num(stats?.total?.models ?? 0),
+    since: stats?.trackingSince ? formatDate(stats.trackingSince) : 'the start of tracking',
+  };
+  const sections = METHOD.sections.map((section) => `<h2>${esc(section.heading)}</h2>\n${section.html}`).join('\n\n');
+  const faq = FAQ.map((item) => `<h3>${esc(item.question)}</h3>\n<p>${fill(item.answer, figures)}</p>`).join('\n');
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: plainText(fill(item.answer, figures)) },
+    })),
+  });
+  const body = `<article class="section prose">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>How to tell if a model is Qwen</span></nav>
+<h1>${esc(METHOD.title)}</h1>
+<p class="lede">${METHOD.lede}</p>
+${sections}
+<h2>Questions people ask</h2>
+${faq}
+</article>`;
+  return layout({
+    title: `${METHOD.title} | Is It Qwen?`,
+    description: METHOD.description,
+    canonical: `${ORIGIN}/methodology/`,
+    active: 'method',
+    body,
+    jsonLd,
+    ogType: 'website',
+    breadcrumbs: [['Is It Qwen?', '/'], ['How to tell if a model is Qwen', '/methodology/']],
+  });
 }
 
 /* The Qwendex and the uploads with no Qwen evidence */
@@ -577,11 +1196,32 @@ ${rows}
 </ol>
 </section>`;
 
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'The Qwendex',
+    url: `${ORIGIN}/qwendex/`,
+    isPartOf: { '@id': `${ORIGIN}/#website` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: issues.length,
+      itemListElement: issues.map((issue, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: `${ORIGIN}/qwendex/${issue.month}/`,
+        name: issue.title,
+      })),
+    },
+  });
+
   return layout({
     title: 'The Qwendex | Is It Qwen?',
     description: 'The share of new Hugging Face uploads that are Qwen, with a monthly write-up of the evidence, the base models and the publishers behind it.',
     canonical: `${ORIGIN}/qwendex/`,
     body,
+    jsonLd,
+    ogType: 'website',
+    breadcrumbs: [['Is It Qwen?', '/'], ['The Qwendex', '/qwendex/']],
   });
 }
 
@@ -614,12 +1254,19 @@ export function qwendexIssuePage({ issue, summary, updatedAt }) {
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span><a href="/qwendex/">The Qwendex</a></span><span>${esc(issue.month)}</span></nav>
 <p class="eyebrow">The Qwendex &middot; Issue ${num(issue.number)}</p>
 <h1>${esc(issue.title)}</h1>
-<p class="lede">${esc(fill('Qwen was {share} of the {checked} models uploaded to Hugging Face between {since} and {through}.', figures))}</p>
+<p class="lede">${esc(fill('Qwen was {share} of the {checked} uploads on Hugging Face between {since} and {through}.', figures))}</p>
 ${issue.note ? `<p class="issue-note">${esc(issue.note)}</p>\n` : ''}${sections}
 <p class="more"><a href="/qwendex/">All issues</a> &middot; <a href="/models/">Browse the archive</a> &middot; <a href="/not-qwen/">Models that are not Qwen</a></p>
 </article>`;
 
-  return layout({ title: `${issue.title} | Is It Qwen?`, description, canonical: url, body, jsonLd });
+  return layout({
+    title: `${issue.title} | Is It Qwen?`,
+    description,
+    canonical: url,
+    body,
+    jsonLd,
+    breadcrumbs: [['Is It Qwen?', '/'], ['The Qwendex', '/qwendex/'], [issue.title, `/qwendex/${issue.month}/`]],
+  });
 }
 
 function otherRow(other) {
@@ -720,6 +1367,7 @@ ${pager}
     canonical: searching || page === 1 ? `${ORIGIN}/not-qwen/` : `${ORIGIN}/not-qwen/?page=${page}`,
     noindex: searching,
     body,
+    breadcrumbs: searching ? [] : [['Is It Qwen?', '/'], ['Models that are not Qwen', '/not-qwen/']],
   });
 }
 

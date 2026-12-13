@@ -59,23 +59,32 @@ export async function listNewest(limit = 1000) {
   return raw.filter((m) => m?.id && m.createdAt).map(fromHuggingFace);
 }
 
+/** Every model one organisation has published, newest first. The API caps this at 1000. */
+export async function listByAuthor(author, limit = 1000) {
+  const qs = new URLSearchParams({ author, sort: 'createdAt', direction: '-1', limit: String(limit) });
+  for (const field of EXPAND) qs.append('expand[]', field);
+  const raw = await readJson(`/api/models?${qs}`);
+  if (!Array.isArray(raw)) throw new Error(`unexpected response from the Hugging Face model list for ${author}`);
+  return raw.filter((m) => m?.id && m.createdAt).map(fromHuggingFace);
+}
+
 /** One model with its declared lineage, or null when it is missing, private or gated. */
-export async function getModel(id) {
-  const raw = await readJson(`/api/models/${encodeId(id)}?${expandQuery()}`);
+export async function getModel(id, opts = {}) {
+  const raw = await readJson(`/api/models/${encodeId(id)}?${expandQuery()}`, opts);
   return raw?.id ? fromHuggingFace(raw) : null;
 }
 
 /** The declared bases of one model, or null when it cannot be read. */
-export async function getBases(id) {
-  const model = await getModel(id);
+export async function getBases(id, opts = {}) {
+  const model = await getModel(id, opts);
   return model ? model.bases.map((b) => b.id) : null;
 }
 
 /** What config.json or adapter_config.json gives away, or null when neither is readable. */
-export async function getFingerprint(id) {
+export async function getFingerprint(id, opts = {}) {
   for (const file of ['config.json', 'adapter_config.json']) {
     try {
-      const res = await request(`/${encodeId(id)}/raw/main/${file}`, { timeoutMs: 15000, retries: 1 });
+      const res = await request(`/${encodeId(id)}/raw/main/${file}`, { timeoutMs: 15000, retries: 1, ...opts });
       if (!res.ok) continue;
       const text = await res.text();
       if (text.length > 2_000_000 || !text.trimStart().startsWith('{')) continue;

@@ -8,7 +8,7 @@ export const ISSUES = [
     number: 1,
     title: 'The Qwendex: December 2026',
     description:
-      'Qwen was {share} of the {checked} models uploaded to Hugging Face in December 2026. This is what that number is made of.',
+      'Qwen was {share} of the {checked} uploads on Hugging Face so far in December 2026. This is what that number is made of.',
     published: '2026-12-11',
     note: 'Tracking began on 10 December 2026, so this first issue covers part of the month.',
     sections: [
@@ -16,7 +16,7 @@ export const ISSUES = [
         heading: 'The number',
         chart: true,
         body: [
-          'Between {since} and {through}, {checked} models were uploaded to Hugging Face and checked by this site. {qwen} of them, {share}, carry evidence that they are Qwen.',
+          'Between {since} and {through}, {checked} uploads appeared on Hugging Face and were checked by this site. {qwen} of them, {share}, carry evidence that they are Qwen.',
           'The Qwendex counts uploads, not models and not downloads. A quantisation of a fine-tune of an adapter weighs the same here as a new base model, and a file nobody has downloaded weighs the same as a popular one.',
         ],
       },

@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeEvidence } from '../site/js/classify.js';
+import { llmsFullText, llmsText } from './llms.mjs';
 import { ISSUES } from './qwendex.mjs';
 import { readJson, readJsonl, writeJson } from './store.mjs';
 
@@ -141,7 +142,18 @@ export async function build({ changedDays } = {}) {
     dayCounts[date] = releases.length;
     for (const release of releases) ids[release.id] = date;
   }
-  await writeJson(path.join(FILES.siteData, 'index.json'), { generatedAt, dates, counts: dayCounts, ids });
+  // The Qwen organisation's own releases, newest first, for /qwen/ and for the
+  // count the home and archive pages quote.
+  const official = sorted.filter((release) => release.tier === 'official');
+  await writeJson(path.join(FILES.siteData, 'index.json'), {
+    generatedAt,
+    dates,
+    counts: dayCounts,
+    ids,
+    official: official.length,
+    officialSince: official.at(-1)?.t ?? null,
+  });
+  await writeJson(path.join(FILES.siteData, 'official.json'), { generatedAt, count: official.length, releases: official });
   const bases = buildBases(sorted);
   await writeJson(path.join(FILES.siteData, 'bases.json'), { generatedAt, bases });
   await writeFile(
@@ -232,6 +244,13 @@ export async function build({ changedDays } = {}) {
   }
   await writeJson(path.join(FILES.siteData, 'months.json'), { generatedAt, months: [...monthTotals.values()] });
 
+  const weekTop = {
+    tiers: top(week.tiers, 5),
+    relations: top(week.relations, 5),
+    bases: top(week.bases, 10),
+    orgs: top(week.orgs, 10),
+    tasks: top(week.tasks, 8),
+  };
   await writeJson(path.join(FILES.siteData, 'stats.json'), {
     generatedAt,
     trackingSince: stats.trackingSince,
@@ -242,28 +261,52 @@ export async function build({ changedDays } = {}) {
     week: {
       models: week.models,
       qwen: week.qwen,
-      tiers: top(week.tiers, 5),
-      relations: top(week.relations, 5),
-      topBases: top(week.bases, 10),
-      topOrgs: top(week.orgs, 10),
-      tasks: top(week.tasks, 8),
+      tiers: weekTop.tiers,
+      relations: weekTop.relations,
+      topBases: weekTop.bases,
+      topOrgs: weekTop.orgs,
+      tasks: weekTop.tasks,
     },
     days: days.slice(-60),
     gaps: state.gaps,
   });
 
-  // Sitemaps: the fixed pages, and one file per day of model pages.
+  // For AI assistants: a short guide to the site, and the whole site as plain text.
+  const facts = {
+    generatedAt,
+    trackingSince: stats.trackingSince,
+    releaseCount: sorted.length,
+    officialCount: official.length,
+    officialSince: official.at(-1)?.t ?? null,
+    dayCount: byDay.size,
+    checked: total.models,
+    qwen: total.qwen,
+    today: todayCounts,
+    week: { models: week.models, qwen: week.qwen },
+    topBases: weekTop.bases,
+    topOrgs: weekTop.orgs,
+    tiers: weekTop.tiers,
+  };
+  await writeFile(path.join(FILES.site, 'llms.txt'), llmsText(facts));
+  await writeFile(path.join(FILES.site, 'llms-full.txt'), llmsFullText({ ...facts, latest: sorted.slice(0, 100) }));
+
+  // Sitemaps: the fixed pages, one file per day of model pages, and the day pages.
   await writeFile(
     path.join(FILES.site, 'sitemap-pages.xml'),
     sitemapUrlset(
-      ['', 'models/', 'base-model/qwen/', 'methodology/', 'about/', 'not-qwen/', 'qwendex/', ...ISSUES.map((issue) => `qwendex/${issue.month}/`)].map((p) => ({ loc: `${ORIGIN}/${p}`, lastmod: today })),
+      ['', 'models/', 'releases/', 'qwen/', 'base-model/qwen/', 'methodology/', 'about/', 'not-qwen/', 'qwendex/', ...ISSUES.map((issue) => `qwendex/${issue.month}/`)].map((p) => ({ loc: `${ORIGIN}/${p}`, lastmod: today })),
     ),
+  );
+  await writeFile(
+    path.join(FILES.site, 'sitemaps', 'days.xml'),
+    sitemapUrlset(dates.map((date) => ({ loc: `${ORIGIN}/releases/${date}/`, lastmod: date }))),
   );
   await writeFile(
     path.join(FILES.site, 'sitemaps.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
       `  <sitemap><loc>${ORIGIN}/sitemap-pages.xml</loc><lastmod>${today}</lastmod></sitemap>\n` +
       `  <sitemap><loc>${ORIGIN}/sitemaps/bases.xml</loc><lastmod>${today}</lastmod></sitemap>\n` +
+      `  <sitemap><loc>${ORIGIN}/sitemaps/days.xml</loc><lastmod>${today}</lastmod></sitemap>\n` +
       dates.map((date) => `  <sitemap><loc>${ORIGIN}/sitemaps/models-${date}.xml</loc><lastmod>${date}</lastmod></sitemap>`).join('\n') +
       `\n</sitemapindex>\n`,
   );
@@ -288,6 +331,31 @@ export async function build({ changedDays } = {}) {
       `    <title>Is It Qwen?</title>\n    <link>${ORIGIN}/</link>\n` +
       `    <description>New model releases that are Qwen.</description>\n    <language>en</language>\n` +
       `    <lastBuildDate>${new Date(generatedAt).toUTCString()}</lastBuildDate>\n${items.join('\n')}\n  </channel>\n</rss>\n`,
+  );
+
+  const jsonItems = sorted.slice(0, FEED_COUNT).map((release) => ({
+    id: release.id,
+    url: hasPage(release) ? ORIGIN + modelPath(release.id) : `https://huggingface.co/${encodeId(release.id)}`,
+    title: `${release.id} is Qwen`,
+    content_text: describeEvidence(release.ev[0]),
+    date_published: release.t,
+  }));
+  await writeFile(
+    path.join(FILES.site, 'feed.json'),
+    `${JSON.stringify(
+      {
+        version: 'https://jsonfeed.org/version/1.1',
+        title: 'Is It Qwen?',
+        home_page_url: `${ORIGIN}/`,
+        feed_url: `${ORIGIN}/feed.json`,
+        description: 'New model releases that are Qwen.',
+        language: 'en',
+        authors: [{ name: 'Is It Qwen?', url: `${ORIGIN}/about/` }],
+        items: jsonItems,
+      },
+      null,
+      2,
+    )}\n`,
   );
 
   return { releases: sorted.length, days: byDay.size };

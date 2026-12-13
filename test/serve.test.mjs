@@ -103,3 +103,115 @@ test('a missing file is still a 404', async () => {
   assert.equal((await fetch(`${base}/no-such-file.txt`)).status, 404);
   assert.equal((await fetch(`${base}/no-such-file.txt`, { headers: { 'If-None-Match': '*' } })).status, 404);
 });
+
+test('the home page is server-rendered, with the newest releases in its HTML', async (t) => {
+  const res = await fetch(`${base}/`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  const html = await res.text();
+  assert.match(html, /<h1>Is it Qwen\?<\/h1>/);
+  assert.match(html, /<p class="answer">Yes\.<\/p>/);
+  assert.match(html, /id="feed-list"/);
+  assert.match(html, /"@type":"WebSite","@id":"https:\/\/isitqwen\.com\/#website"/);
+  // Nothing a crawler reads is left for a script to fill in.
+  assert.doesNotMatch(html, /Loading the newest release/);
+  const data = await fetch(`${base}/data/latest.json`);
+  if (data.status !== 200) return t.skip('site/data has not been built in this checkout');
+  const latest = await data.json();
+  if (latest.releases.length > 0) {
+    const id = latest.releases[0].id;
+    assert.ok(html.includes(`/model/${id.split('/').map(encodeURIComponent).join('/')}`), `the page names ${id}`);
+  }
+});
+
+test('the prose pages answer, and the method page carries its questions', async () => {
+  for (const path of ['/about/', '/methodology/', '/releases/']) {
+    const res = await fetch(base + path);
+    assert.equal(res.status, 200, path);
+    assert.match(res.headers.get('content-type'), /text\/html/);
+  }
+  const method = await (await fetch(`${base}/methodology/`)).text();
+  assert.match(method, /<h1>How to tell if a model is Qwen<\/h1>/);
+  assert.match(method, /"@type":"FAQPage"/);
+  assert.match(method, /Questions people ask/);
+  // One address per page: the bare paths redirect to the trailing-slash ones.
+  for (const path of ['/about', '/methodology', '/releases']) {
+    const res = await fetch(base + path, { redirect: 'manual' });
+    assert.equal(res.status, 301, path);
+    assert.equal(res.headers.get('location'), `${path}/`);
+  }
+});
+
+test('a day page lists that day, and a day outside the archive is a 404', async (t) => {
+  const indexRes = await fetch(`${base}/data/index.json`);
+  if (indexRes.status !== 200) return t.skip('site/data has not been built in this checkout');
+  const index = await indexRes.json();
+  if (!index.dates?.length) return t.skip('the archive has no days in this checkout');
+  const res = await fetch(`${base}/releases/${index.dates[0]}/`);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /<h1>Qwen releases on /);
+  assert.match(html, /<link rel="canonical" href="https:\/\/isitqwen\.com\/releases\//);
+  assert.match(html, /"@type":"CollectionPage"/);
+  assert.match(html, /href="\/releases\/">Every day<\/a>/);
+  assert.equal((await fetch(`${base}/releases/1999-01-01/`)).status, 404);
+});
+
+test('the JSON behind the pages is not offered to the index', async (t) => {
+  const res = await fetch(`${base}/data/stats.json`);
+  if (res.status !== 200) return t.skip('site/data has not been built in this checkout');
+  assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+});
+
+test('the files an AI assistant reads are served as text and JSON', async (t) => {
+  const llms = await fetch(`${base}/llms.txt`);
+  if (llms.status === 404) return t.skip('the build has not been run in this checkout');
+  assert.equal(llms.status, 200);
+  assert.match(llms.headers.get('content-type'), /text\/plain/);
+  const text = await llms.text();
+  assert.match(text, /^# Is It Qwen\?\n/);
+  assert.match(text, /https:\/\/isitqwen\.com\/llms-full\.txt/);
+
+  const full = await fetch(`${base}/llms-full.txt`);
+  assert.equal(full.status, 200);
+  assert.match(await full.text(), /## The latest Qwen releases/);
+
+  const feed = await fetch(`${base}/feed.json`);
+  assert.equal(feed.status, 200);
+  assert.match(feed.headers.get('content-type'), /application\/json/);
+  const parsed = await feed.json();
+  assert.equal(parsed.version, 'https://jsonfeed.org/version/1.1');
+  assert.ok(parsed.items.length > 0);
+});
+
+test('a model page advertises a social card of its own', async (t) => {
+  const indexRes = await fetch(`${base}/data/index.json`);
+  if (indexRes.status !== 200) return t.skip('site/data has not been built in this checkout');
+  const index = await indexRes.json();
+  const id = Object.keys(index.ids ?? {})[0];
+  if (!id) return t.skip('the archive is empty in this checkout');
+
+  const page = await (await fetch(`${base}/model/${id}`)).text();
+  const encoded = id.split('/').map(encodeURIComponent).join('/');
+  assert.ok(page.includes(`<meta property="og:image" content="https://isitqwen.com/og/${encoded}.png">`), 'the page names its own card');
+
+  const res = await fetch(`${base}/og/${id}.png`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  const png = Buffer.from(await res.arrayBuffer());
+  assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG');
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+});
+
+test('the official releases page answers, and its bare address redirects', async () => {
+  const res = await fetch(`${base}/qwen/`);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /<h1>Official Qwen releases<\/h1>/);
+  assert.match(html, /rel="canonical" href="https:\/\/isitqwen\.com\/qwen\/"/);
+
+  const redirect = await fetch(`${base}/qwen`, { redirect: 'manual' });
+  assert.equal(redirect.status, 301);
+  assert.equal(redirect.headers.get('location'), '/qwen/');
+});
