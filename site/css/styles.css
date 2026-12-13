@@ -952,6 +952,15 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
+.badge-preview {
+  margin: 0.75rem 0 0;
+}
+
+.badge-preview img {
+  display: block;
+  height: 20px;
+}
+
 .embed {
   margin-top: 0.75rem;
   padding: 0.9rem 1rem;

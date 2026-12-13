@@ -2,6 +2,7 @@
 // All text that comes from Hugging Face goes through `esc` or `code`.
 import { RELATION_PHRASES, TIER_LABELS } from '../site/js/classify.js';
 import { ABOUT, FAQ, METHOD } from './content.mjs';
+import { baseSlug } from './util.mjs';
 
 const ORIGIN = 'https://isitqwen.com';
 // Google Tag Manager, as high in the head as it goes.
@@ -36,7 +37,13 @@ const formatDate = (iso) => dateFormat.format(new Date(iso));
 const shortDate = (date) => shortDateFormat.format(new Date(`${date}T00:00:00Z`));
 
 /** A model id as a link to Hugging Face; anything else stays plain text. */
-const refLink = (ref) => (looksLikeId(ref) ? `<a href="${esc(hfUrl(ref))}" rel="noopener">${esc(ref)}</a>` : esc(ref));
+/** A model id as a link. A Qwen base has a page of its own; anything else points at Hugging Face. */
+const refLink = (ref) => {
+  if (!looksLikeId(ref)) return esc(ref);
+  const own = ref.startsWith('Qwen/');
+  const href = own ? `/base-model/qwen/${baseSlug(ref)}/` : hfUrl(ref);
+  return `<a href="${esc(href)}"${own ? '' : ' rel="noopener"'}>${esc(ref)}</a>`;
+};
 
 const SENTENCE = {
   finetune: 'a fine-tune of',
@@ -240,7 +247,8 @@ ${body}
 <footer class="footer">
 <p>A satire, but the evidence is real. Not affiliated with Qwen or Alibaba.</p>
 <p>Data from the <a href="https://huggingface.co/docs/hub/api">Hugging Face API</a>.</p>
-<p><a href="/qwendex/">The Qwendex</a> &middot; <a href="/not-qwen/">Models that are not Qwen</a> &middot; <a href="/models/">Archive</a> &middot; <a href="/releases/">By day</a> &middot; <a href="/about/">Contact</a> &middot; <a href="/llms.txt">For AI assistants</a> &middot; <a href="https://github.com/zbrdc/isitqwen.com" rel="noopener">Source</a></p>
+<p><a href="/qwen/">Official releases</a> &middot; <a href="/models/">Archive</a> &middot; <a href="/releases/">By day</a> &middot; <a href="/qwendex/">The Qwendex</a> &middot; <a href="/not-qwen/">Models that are not Qwen</a> &middot; <a href="/about/">Contact</a> &middot; <a href="/llms.txt">For AI assistants</a> &middot; <a href="https://github.com/zbrdc/isitqwen.com" rel="noopener">Source</a></p>
+<p><a href="/feed.xml">RSS</a> &middot; <a href="/feed.json">JSON Feed</a> &middot; <a href="/sitemaps.xml">Sitemap</a></p>
 </footer>
 </body>
 </html>
@@ -291,6 +299,7 @@ export function modelPage(release, related) {
     : '<p class="muted">Nothing else from the same day shares a base model or a publisher.</p>';
 
   const badge = `[![Is it Qwen?](${ORIGIN}/badge/${encodeId(release.id)}.svg)](${url})`;
+  const badgeHtml = `<a href="${url}"><img src="${ORIGIN}/badge/${encodeId(release.id)}.svg" alt="Is it Qwen? Yes"></a>`;
 
   const body = `<article class="section model">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span><a href="/models/">Archive</a></span><span>${esc(org)}</span></nav>
@@ -323,8 +332,12 @@ ${release.task ? `<dt>Task</dt><dd>${esc(release.task.replace(/-/g, ' '))}</dd>\
 ${relatedHtml}
 
 ${nameOnly ? '<h2>Badge</h2>\n<p class="muted">There is no badge for a name-only match: a badge would claim more than the evidence does.</p>' : `<h2>Badge</h2>
-<p>For a model card, to link back to this verdict:</p>
-<pre class="embed"><code>${esc(badge)}</code></pre>`}
+<p>Put the verdict on the model card. The badge links back to this page, where the evidence is.</p>
+<p class="badge-preview"><img src="/badge/${esc(encodeId(release.id))}.svg" alt="Is it Qwen? Yes"></p>
+<p>Markdown, for a model card:</p>
+<pre class="embed"><code>${esc(badge)}</code></pre>
+<p>HTML:</p>
+<pre class="embed"><code>${esc(badgeHtml)}</code></pre>`}
 </article>`;
 
   // A name-only match is a page you can read, not one search engines should rank.
@@ -643,7 +656,7 @@ const plainText = (html) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export function homePage({ latest, stats, rest = null, view = 'qwen', officialCount = 0 }) {
+export function homePage({ latest, stats, rest = null, view = 'qwen', officialCount = 0, officialNewest = null }) {
   const releases = latest?.releases ?? [];
   const archiveTotal = latest?.total ?? 0;
   const today = stats?.today ?? { date: null, models: 0, qwen: 0 };
@@ -716,6 +729,7 @@ export function homePage({ latest, stats, rest = null, view = 'qwen', officialCo
 <p class="index-more"><a href="/qwendex/">Read the monthly Qwendex</a></p>
 </aside>
 <p class="latest" id="latest">${latestLine}</p>
+${officialNewest ? `<p class="latest" id="official-latest"><span class="label">From the Qwen team</span><a href="${esc(modelPath(officialNewest.id))}">${esc(officialNewest.id)}</a>, ${esc(formatDate(officialNewest.t))}. <a href="/qwen/">Every official release</a></p>` : ''}
 </section>
 
 <section class="section" id="feed" aria-labelledby="feed-title">
@@ -852,7 +866,7 @@ export function releasesIndexPage({ days, stats = null, trackingSince = null, of
 <h1>Qwen releases by day</h1>
 <p class="lede">Every day of the archive, with the number of releases labelled Qwen and the share of that day&rsquo;s Hugging Face uploads that were Qwen.${trackingSince ? ` Tracking began on ${esc(formatDate(trackingSince))}.` : ''}${officialSince && trackingSince && officialSince < trackingSince ? ' Days before tracking began hold only the Qwen organisation&rsquo;s own releases.' : ''}</p>
 ${sections}
-<p class="more"><a href="/models/">Browse the whole archive</a> &middot; <a href="/qwen/">Official Qwen releases</a> &middot; <a href="/qwendex/">The Qwendex</a> &middot; <a href="/methodology/">How a verdict is reached</a></p>
+<p class="more"><a href="/models/">Browse the whole archive</a> &middot; <a href="/qwen/">Official Qwen releases</a> &middot; <a href="/qwendex/">The Qwendex</a> &middot; <a href="/methodology/">How a verdict is reached</a> &middot; <a href="/feed.xml">RSS</a> &middot; <a href="/feed.json">JSON Feed</a></p>
 </section>`;
 
   return layout({
@@ -905,14 +919,16 @@ export function officialPage({ releases }) {
 <h1>Official Qwen releases</h1>
 <p class="muted">${num(total)} ${total === 1 ? 'release' : 'releases'} from the Qwen organisation${first ? `, ${esc(formatDate(first))} to ${esc(formatDate(releases[0].t))}` : ''}.</p>
 </div>
-<p class="lede">Every model the Qwen organisation has published on Hugging Face, newest first. These are the releases everything else in the archive is built on: the fine-tunes, merges, adapters and quantisations of them.</p>
+<p class="lede">Every model the Qwen organisation has published on Hugging Face, newest first.${total ? ` The newest is <a href="${esc(modelPath(releases[0].id))}">${esc(releases[0].id)}</a>, released ${esc(formatDate(releases[0].t))}.` : ''} These are the releases everything else in the archive is built on: the fine-tunes, merges, adapters and quantisations of them.</p>
 <p>A release is listed here because the Qwen organisation published it, which is the strongest evidence there is. The <a href="/methodology/">method</a> explains how the rest of the archive is judged, and <a href="/qwendex/">the Qwendex</a> measures the uploads built on these models.</p>
 ${total ? sections : '<p class="muted">Nothing recorded yet.</p>'}
 <p class="more"><a href="/models/">The archive</a> &middot; <a href="/releases/">Qwen releases by day</a> &middot; <a href="/methodology/">How a verdict is reached</a></p>
 </section>`;
   return layout({
     title: 'Official Qwen releases: every model from the Qwen team | Is It Qwen?',
-    description: `Every model the Qwen organisation has released on Hugging Face, newest first${total ? `: ${num(total)} releases, ${formatDate(first)} to ${formatDate(releases[0].t)}` : ''}, each with its date and the base model it declares.`,
+    description: total
+      ? `Every model the Qwen organisation has released on Hugging Face, newest first: ${num(total)} releases, ${formatDate(first)} to ${formatDate(releases[0].t)}. The newest is ${releases[0].id}. Each with its date and the base model it declares.`
+      : 'Every model the Qwen organisation has released on Hugging Face, newest first.',
     canonical: `${ORIGIN}/qwen/`,
     active: 'official',
     body,

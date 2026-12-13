@@ -105,6 +105,7 @@ test/                 tests
 | `data/lineage.json` | A cache of base-model lookups. |
 | `data/official.json` | Generated: the Qwen organisation's own releases, newest first, for `/qwen/`. |
 | `data/others.jsonl` | A rolling window of uploads with no Qwen evidence (git-ignored). |
+| `data/access.log` | Written by the server: one line per request (time, method, path, status, bytes, user agent), rotated at 10 MB. The hosting panel's own access log does not see the app's traffic, so this is how the crawlers behind AI assistants are counted. |
 
 The archive in this repository is a snapshot. The live one is on the server and is copied here by
 `scripts/pull-archive.py`.
@@ -147,6 +148,7 @@ Hugging Face.
 - Run `node src/update.mjs` every hour. It also syncs the Qwen organisation's own releases;
   run `node src/official.mjs` once by hand to add the ones published before tracking began.
 - Run `node src/backup.mjs` every day (see below).
+- The server keeps `data/access.log`; read it to see which crawlers arrive. `ACCESS_LOG` points it elsewhere.
 - `PORT`, `HOST` and `CANONICAL_HOST` (default `isitqwen.com`, used for the `www` redirect) are read
   from the environment.
 

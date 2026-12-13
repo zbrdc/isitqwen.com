@@ -95,6 +95,45 @@ const compressed = new Map(); // file -> { mtimeMs, body }
 const CARD_LIMIT = 500;
 const cards = new Map(); // id -> { at, body }
 
+// A minimal access log. The hosting panel's own access log does not see this
+// app's traffic, and without it the crawlers behind AI assistants are invisible.
+const ACCESS_LOG =
+  process.env.ACCESS_LOG || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'access.log');
+const ACCESS_MAX_BYTES = 10 * 1024 * 1024;
+const accessLines = [];
+let accessTimer = null;
+let accessChain = Promise.resolve();
+
+function logAccess(req, status, bytes) {
+  const pathname = String(req.url).split('?')[0];
+  // Health checks and the data the page itself loads would drown everything else.
+  if (pathname === '/api/ping' || pathname.startsWith('/data/')) return;
+  const agent = String(req.headers['user-agent'] || '-')
+    .replace(/\s+/g, ' ')
+    .slice(0, 200);
+  accessLines.push(
+    `${new Date().toISOString()}\t${req.method}\t${String(req.url).slice(0, 200)}\t${status}\t${bytes}\t${agent}\n`,
+  );
+  if (accessLines.length >= 200) flushAccess();
+  else if (!accessTimer) accessTimer = setTimeout(flushAccess, 1000);
+}
+
+function flushAccess() {
+  clearTimeout(accessTimer);
+  accessTimer = null;
+  const lines = accessLines.splice(0);
+  if (lines.length === 0) return;
+  accessChain = accessChain.then(async () => {
+    try {
+      const stat = await fs.stat(ACCESS_LOG).catch(() => null);
+      if (stat && stat.size > ACCESS_MAX_BYTES) await fs.rename(ACCESS_LOG, `${ACCESS_LOG}.1`).catch(() => {});
+      await fs.appendFile(ACCESS_LOG, lines.join(''));
+    } catch (err) {
+      console.error(`cannot write the access log: ${err.message}`);
+    }
+  });
+}
+
 function send(res, status, type, body, { cache = 'no-cache', location, headers } = {}) {
   const buffer = Buffer.isBuffer(body) ? body : Buffer.from(body);
   res.writeHead(status, {
@@ -110,6 +149,7 @@ function send(res, status, type, body, { cache = 'no-cache', location, headers }
     ...(location ? { Location: location } : {}),
     ...headers,
   });
+  logAccess(res.req, status, buffer.length);
   res.end(res.req.method === 'HEAD' ? undefined : buffer);
 }
 
@@ -182,16 +222,24 @@ async function modelRoute(res, id) {
 }
 
 async function homeRoute(res, params) {
-  const [latest, stats, rest, index] = await Promise.all([
+  const [latest, stats, rest, index, official] = await Promise.all([
     listReleases({ perPage: HOME_FEED }),
     getStats(),
     getOtherBases(),
     getIndex(),
+    getOfficial(),
   ]);
   html(
     res,
     200,
-    homePage({ latest, stats, rest, view: params.get('view') === 'rest' ? 'rest' : 'qwen', officialCount: index.official ?? 0 }),
+    homePage({
+      latest,
+      stats,
+      rest,
+      view: params.get('view') === 'rest' ? 'rest' : 'qwen',
+      officialCount: index.official ?? 0,
+      officialNewest: official?.releases?.[0] ?? null,
+    }),
     { cache: PAGE_CACHE },
   );
 }

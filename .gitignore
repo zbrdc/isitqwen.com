@@ -15,6 +15,10 @@ site/sitemaps/
 # Rolling window of uploads with no Qwen evidence (rebuilt every run)
 data/others.jsonl
 
+# Written by the server, rotated at 10 MB
+data/access.log
+data/access.log.1
+
 # Local credentials and notes; never published
 access.txt
 docs/seo-audit.md

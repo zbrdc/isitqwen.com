@@ -6,6 +6,7 @@ import {
   dayPage,
   homePage,
   methodologyPage,
+  modelPage,
   noEvidencePage,
   officialPage,
   releasesIndexPage,
@@ -55,7 +56,7 @@ test('the home page carries the answer, the releases and the numbers in its HTML
   assert.match(html, /Since Dec 10: 308 of 1,107 \(27\.8%\)/);
   assert.match(html, /Latest<\/span><a href="\/model\/org\/model">org\/model<\/a>/);
   assert.match(html, /<a class="id" href="\/model\/org\/other">org\/other<\/a>/);
-  assert.match(html, /fine-tune of <a href="https:\/\/huggingface\.co\/Qwen\/Qwen3-8B" rel="noopener">Qwen\/Qwen3-8B<\/a>/);
+  assert.match(html, /fine-tune of <a href="\/base-model\/qwen\/qwen3-8b\/">Qwen\/Qwen3-8B<\/a>/);
   assert.match(html, /Last seven days: 308 of 1,107 new models were Qwen \(27\.8%\)\./);
   assert.match(html, /mradermacher/);
   // Nothing a crawler reads is a placeholder.
@@ -280,4 +281,57 @@ test('llms.txt points at the official releases and keeps the share honest', () =
   assert.match(text, /https:\/\/isitqwen\.com\/qwen\//);
   assert.match(text, /including 471 published by the Qwen organisation itself back to August 3, 2023/);
   assert.match(text, /The Qwen organisation's own releases are archived but are not part of this share/);
+});
+
+test('the home page names the newest official Qwen release, and shows the feeds', () => {
+  const html = homePage({
+    latest: { releases: [release('org/model')], total: 2950 },
+    stats,
+    officialCount: 471,
+    officialNewest: { id: 'Qwen/Qwen4-35B-A3B', t: '2026-12-03T02:45:46.000Z' },
+  });
+  assert.match(
+    html,
+    /<p class="latest" id="official-latest"><span class="label">From the Qwen team<\/span><a href="\/model\/Qwen\/Qwen4-35B-A3B">Qwen\/Qwen4-35B-A3B<\/a>, December 3, 2026\. <a href="\/qwen\/">Every official release<\/a><\/p>/,
+  );
+  // The feeds are visible in the footer, not only in the head.
+  assert.match(html, /<a href="\/feed\.xml">RSS<\/a> &middot; <a href="\/feed\.json">JSON Feed<\/a> &middot; <a href="\/sitemaps\.xml">Sitemap<\/a>/);
+  assert.match(html, /<a href="\/qwen\/">Official releases<\/a>/);
+});
+
+test('the official page names its newest release in the lede and the description', () => {
+  const html = officialPage({
+    releases: [
+      release('Qwen/Qwen4-35B-A3B', 'official', { t: '2026-12-03T02:45:46.000Z', ev: [{ tier: 'official', text: 'published by the Qwen org' }] }),
+      release('Qwen/Qwen-7B', 'official', { t: '2023-08-03T02:51:18.000Z', ev: [{ tier: 'official', text: 'published by the Qwen org' }] }),
+    ],
+  });
+  assert.match(html, /The newest is <a href="\/model\/Qwen\/Qwen4-35B-A3B">Qwen\/Qwen4-35B-A3B<\/a>, released December 3, 2026\./);
+  assert.match(html, /The newest is Qwen\/Qwen4-35B-A3B\. Each with its date and the base model it declares\./);
+});
+
+test('a model page offers the badge as a preview, Markdown and HTML', () => {
+  const html = modelPage(release('org/model'), []);
+  assert.match(html, /<p class="badge-preview"><img src="\/badge\/org\/model\.svg" alt="Is it Qwen\? Yes"><\/p>/);
+  assert.match(
+    html,
+    /\[!\[Is it Qwen\?\]\(https:\/\/isitqwen\.com\/badge\/org\/model\.svg\)\]\(https:\/\/isitqwen\.com\/model\/org\/model\)/,
+  );
+  assert.match(
+    html,
+    /&lt;a href=&quot;https:\/\/isitqwen\.com\/model\/org\/model&quot;&gt;&lt;img src=&quot;https:\/\/isitqwen\.com\/badge\/org\/model\.svg&quot; alt=&quot;Is it Qwen\? Yes&quot;&gt;&lt;\/a&gt;/,
+  );
+  assert.match(html, /Put the verdict on the model card\. The badge links back to this page, where the evidence is\./);
+});
+
+test('a Qwen base model links to its own page; any other base still points at Hugging Face', () => {
+  const html = modelPage(release('org/model', 'declared', { ev: [{ tier: 'declared', relation: 'finetune', ref: 'Qwen/Qwen3-8B' }] }), []);
+  assert.match(html, /<a href="\/base-model\/qwen\/qwen3-8b\/">Qwen\/Qwen3-8B<\/a>/);
+  assert.doesNotMatch(html, /href="https:\/\/huggingface\.co\/Qwen\/Qwen3-8B"/);
+
+  const other = modelPage(
+    release('org/other', 'declared', { ev: [{ tier: 'declared', relation: 'finetune', ref: 'meta-llama/Llama-3.1-8B' }] }),
+    [],
+  );
+  assert.match(other, /href="https:\/\/huggingface\.co\/meta-llama\/Llama-3\.1-8B" rel="noopener"/);
 });

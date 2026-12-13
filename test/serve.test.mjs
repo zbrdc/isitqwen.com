@@ -1,7 +1,9 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,11 +25,17 @@ const freePort = () =>
 let child;
 let base;
 let stderr = '';
+let accessLog;
 
 before(async () => {
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, [ENTRY], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  accessLog = path.join(os.tmpdir(), `isitqwen-access-${process.pid}.log`);
+  await fs.rm(accessLog, { force: true });
+  child = spawn(process.execPath, [ENTRY], {
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ACCESS_LOG: accessLog },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
   child.stderr.on('data', (chunk) => (stderr += chunk));
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
@@ -214,4 +222,14 @@ test('the official releases page answers, and its bare address redirects', async
   const redirect = await fetch(`${base}/qwen`, { redirect: 'manual' });
   assert.equal(redirect.status, 301);
   assert.equal(redirect.headers.get('location'), '/qwen/');
+});
+
+test('the server keeps an access log, without the noise', async () => {
+  await fetch(`${base}/qwen/`, { headers: { 'user-agent': 'IsItQwenTest/1.0' } });
+  await fetch(`${base}/api/ping`, { headers: { 'user-agent': 'IsItQwenTest/ping' } });
+  // The log is buffered for a second, so a request does not wait on the disk.
+  await new Promise((resolve) => setTimeout(resolve, 1600));
+  const log = await fs.readFile(accessLog, 'utf8');
+  assert.match(log, /\tGET\t\/qwen\/\t200\t\d+\tIsItQwenTest\/1\.0/);
+  assert.doesNotMatch(log, /IsItQwenTest\/ping/);
 });

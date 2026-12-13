@@ -9,6 +9,7 @@ import { describeEvidence } from '../site/js/classify.js';
 import { llmsFullText, llmsText } from './llms.mjs';
 import { ISSUES } from './qwendex.mjs';
 import { readJson, readJsonl, writeJson } from './store.mjs';
+import { baseSlug } from './util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = 'https://isitqwen.com';
@@ -43,13 +44,6 @@ const looksLikeId = (value) => /^[^/\s]+\/[^/\s]+$/.test(value);
 
 /** A release gets a page only when the evidence is more than its name. */
 export const hasPage = (release) => Boolean(release.tier);
-
-/** URL slug for a base model's hub page, e.g. Qwen/Qwen3-8B -> qwen3-8b. */
-export function baseSlug(id) {
-  const [org, name] = id.split('/');
-  const text = org === 'Qwen' ? name : `${org}-${name}`;
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
 
 function buildBases(sorted) {
   const bases = new Map();
