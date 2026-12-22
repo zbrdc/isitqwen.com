@@ -22,8 +22,9 @@ import {
   relatedReleases,
   summarizeMonth,
 } from './archive.mjs';
+import { rssXml } from './build.mjs';
 import { ISSUES } from './qwendex.mjs';
-import { describeEvidence } from '../site/js/classify.js';
+import { describeEvidence, parseModelId } from '../site/js/classify.js';
 import {
   aboutPage,
   archivePage,
@@ -93,7 +94,7 @@ const COMPRESSIBLE = new Set(['.json']); // the web server compresses the other 
 const COMPRESSED_LIMIT = 24;
 const compressed = new Map(); // file -> { mtimeMs, body }
 const CARD_LIMIT = 500;
-const cards = new Map(); // id -> { at, body }
+const cards = new Map(); // id -> { at, ttl, body }
 
 // A minimal access log. The hosting panel's own access log does not see this
 // app's traffic, and without it the crawlers behind AI assistants are invisible.
@@ -198,7 +199,7 @@ async function modelRoute(res, id) {
     live = await classifyLive(id);
   } catch (err) {
     if (err instanceof LiveBusy) {
-      return html(res, 503, notFoundPage({ title: 'Busy', message: 'Too many models are being checked at once. Try again in a moment.' }), {
+      return html(res, 503, notFoundPage({ title: 'Busy', message: 'Too many models are being checked at once. Try again in a moment.', checkId: id }), {
         headers: { 'Retry-After': '30' },
       });
     }
@@ -212,7 +213,7 @@ async function modelRoute(res, id) {
     });
   }
   if (live.status === 'error') {
-    return html(res, 503, notFoundPage({ title: 'Hugging Face could not be reached', message: `${id} could not be checked just now. Try again in a moment.` }), {
+    return html(res, 503, notFoundPage({ title: 'Hugging Face could not be reached', message: `${id} could not be checked just now. Try again in a moment.`, checkId: id }), {
       headers: { 'Retry-After': '60' },
     });
   }
@@ -222,11 +223,12 @@ async function modelRoute(res, id) {
 }
 
 async function homeRoute(res, params) {
-  const [latest, stats, rest, index, official] = await Promise.all([
+  // A link to one check previews that model's card, never the site's own "Yes."
+  const checkId = parseModelId(params.get('check') || '');
+  const [latest, stats, rest, official] = await Promise.all([
     listReleases({ perPage: HOME_FEED }),
     getStats(),
     getOtherBases(),
-    getIndex(),
     getOfficial(),
   ]);
   html(
@@ -237,8 +239,29 @@ async function homeRoute(res, params) {
       stats,
       rest,
       view: params.get('view') === 'rest' ? 'rest' : 'qwen',
-      officialCount: index.official ?? 0,
+      checkId,
       officialNewest: official?.releases?.[0] ?? null,
+    }),
+    { cache: PAGE_CACHE },
+  );
+}
+
+/** The newest releases built on one base model, as RSS: a way to watch a base. */
+async function baseFeedRoute(res, base) {
+  if (!/^[^/\s]+\/[^/\s]+$/.test(base)) {
+    return notFound(res, { title: 'No such base model', message: 'A base-model feed lives at /feed.xml?base=<organisation>/<name>.' });
+  }
+  const { releases } = await listReleases({ perPage: PER_PAGE, base, maxDays: 60 });
+  send(
+    res,
+    200,
+    'application/rss+xml; charset=utf-8',
+    rssXml({
+      releases,
+      title: `${base} fine-tunes | Is It Qwen?`,
+      description: `New model releases based on ${base}.`,
+      link: `https://${CANONICAL_HOST}/models/?base=${encodeURIComponent(base)}`,
+      generatedAt: new Date().toISOString(),
     }),
     { cache: PAGE_CACHE },
   );
@@ -260,7 +283,6 @@ async function releasesIndexRoute(res) {
       days,
       stats,
       trackingSince: stats?.trackingSince,
-      officialCount: index.official ?? 0,
       officialSince: index.officialSince ?? null,
     }),
     { cache: PAGE_CACHE },
@@ -359,7 +381,7 @@ async function cardRoute(res, id) {
   const cached = cards.get(id);
   if (cached) {
     // A card holds its verdict for as long as a live one does.
-    if (Date.now() - cached.at < 3600e3) return send(res, 200, 'image/png', cached.body, { cache: 'public, max-age=3600' });
+    if (Date.now() - cached.at < cached.ttl) return send(res, 200, 'image/png', cached.body, { cache: `public, max-age=${cached.ttl / 1000}` });
     cards.delete(id);
   }
 
@@ -385,16 +407,22 @@ async function cardRoute(res, id) {
       verdict = 'none';
       const bases = (live.model?.bases ?? []).map((base) => base.id);
       detail = bases.length ? `declares ${bases.join(' and ')} as its base model` : 'declares no base model';
+    } else if (live.status === 'missing') {
+      verdict = 'missing';
+      detail = 'no public model at this address';
     } else {
-      // Nothing to draw a card about: the site's own card will do.
-      return send(res, 200, 'image/png', await fs.readFile(path.join(ROOT, 'og.png')), { cache: 'public, max-age=300' });
+      // No verdict is a verdict of its own: never fall back to the site's "Yes."
+      verdict = 'unknown';
+      detail = 'could not be checked just now';
     }
   }
 
+  // A card that says "not checked" is out of date as soon as Hugging Face answers.
+  const ttl = verdict === 'unknown' ? 60e3 : 3600e3;
   const body = cardPng({ id, verdict, detail });
   if (cards.size >= CARD_LIMIT) cards.delete(cards.keys().next().value);
-  cards.set(id, { at: Date.now(), body });
-  send(res, 200, 'image/png', body, { cache: 'public, max-age=3600' });
+  cards.set(id, { at: Date.now(), ttl, body });
+  send(res, 200, 'image/png', body, { cache: `public, max-age=${ttl / 1000}` });
 }
 
 async function badgeRoute(res, id) {
@@ -513,6 +541,8 @@ async function handle(req, res) {
   }
   // The conventional sitemap address leads to the index the build writes.
   if (pathname === '/sitemap.xml') return redirect(res, '/sitemaps.xml');
+  // The site-wide feed is a file; with a base it is this month's releases on that base.
+  if (pathname === '/feed.xml' && url.searchParams.get('base')) return baseFeedRoute(res, url.searchParams.get('base'));
   if (pathname === '/qwen') return redirect(res, '/qwen/');
   if (pathname === '/qwen/') return officialRoute(res);
   if (pathname === '/models') return redirect(res, `/models/${url.search}`);

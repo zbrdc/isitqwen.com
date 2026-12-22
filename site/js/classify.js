@@ -46,6 +46,25 @@ export function normalizeModelId(value) {
   return /^[^/\s]+\/[^/\s]+$/.test(id) ? id : value.trim();
 }
 
+/**
+ * What someone pasted, as a model id: a Hugging Face address (with or without
+ * the scheme, and with a `/tree/main` or `/blob/main/config.json` tail), or a
+ * bare `org/name`. Anything else is a search term, so this returns null.
+ */
+export function parseModelId(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text || /\s/.test(text)) return null;
+  // Another site's address is not a model.
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) && !/^https?:\/\/(?:www\.)?huggingface\.co\//i.test(text)) return null;
+  const parts = text
+    .replace(/^https?:\/\//i, '')
+    .replace(/^(?:www\.)?huggingface\.co\//i, '')
+    .split(/[/?#]/)
+    .filter(Boolean);
+  return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : null;
+}
+
 /** Turn a Hugging Face API model object into the shape `classify` expects. */
 export function fromHuggingFace(raw) {
   const card = raw.cardData || {};

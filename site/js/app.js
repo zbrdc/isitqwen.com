@@ -6,12 +6,31 @@ import {
   fingerprintFromConfig,
   fromHuggingFace,
   isQwenId,
+  parseModelId,
   resolveQwenAncestry,
 } from './classify.js';
 
 const HF = 'https://huggingface.co';
 const EXPAND = ['baseModels', 'cardData', 'tags', 'createdAt', 'pipeline_tag'];
 const PAGE_SIZE = 50;
+const LAST_SEEN_KEY = 'isitqwen:lastSeen';
+
+/** When the visitor was last here, so the feed can mark what is new since. */
+function readLastSeen() {
+  try {
+    return localStorage.getItem(LAST_SEEN_KEY);
+  } catch {
+    return null; // storage can be switched off: the feed then shows no marks
+  }
+}
+
+function writeLastSeen(iso) {
+  try {
+    localStorage.setItem(LAST_SEEN_KEY, iso);
+  } catch {
+    // Nothing to do; the next visit simply has nothing to compare with.
+  }
+}
 
 const KIND_LABELS = {
   finetune: 'Fine-tune',
@@ -117,7 +136,11 @@ const state = {
   visible: PAGE_SIZE,
   view: 'qwen',
   rest: null,
+  lastSeen: null,
 };
+
+/** A release is new when it came out after the visitor's last visit. */
+const isNew = (release) => Boolean(state.lastSeen) && release.t > state.lastSeen;
 
 function addReleases(releases) {
   for (const release of releases) {
@@ -241,6 +264,7 @@ function releaseRow(release) {
       'p',
       { class: 'evidence' },
       evidenceNodes(release.ev[0]),
+      isNew(release) ? h('span', { class: 'tag tag--new', text: 'New' }) : null,
       h('span', { class: 'tag', title: 'Strongest evidence', text: `${TIER_LABELS[release.tier]}${extra}` }),
       h('span', { class: 'tag', text: taskLabel(release) }),
     ),
@@ -255,8 +279,10 @@ function renderFeed() {
 
   const unfiltered = state.filters.kind === 'all' && state.filters.tier === 'all' && state.filters.task === 'all';
   const total = unfiltered ? Math.max(rows.length, state.archiveTotal) : rows.length;
+  const fresh = state.releases.filter(isNew).length;
+  const since = fresh ? `, ${num(fresh)} new since your last visit` : '';
   $('#feed-count').textContent = rows.length
-    ? `${num(Math.min(rows.length, state.visible))} of ${num(total)} shown, newest first`
+    ? `${num(Math.min(rows.length, state.visible))} of ${num(total)} shown, newest first${since}`
     : state.releases.length
       ? 'Nothing matches those filters.'
       : 'No releases recorded yet.';
@@ -386,7 +412,8 @@ function checkRow({ model, verdict, evidence }) {
     'li',
     { class: 'row' },
     h('span', { class: yes ? 'stamp' : 'stamp stamp--no', text: yes ? 'Qwen' : 'No evidence' }),
-    h('a', { class: 'id', href: modelUrl(model.id), rel: 'noopener', text: model.id }),
+    // The verdict has a page of its own, with a card to share; Hugging Face is one click from there.
+    h('a', { class: 'id', href: `/model/${encodeId(model.id)}`, text: model.id }),
     model.createdAt
       ? h('time', { datetime: model.createdAt, title: absoluteTime(model.createdAt), 'data-prefix': 'released ', text: `released ${timeAgo(model.createdAt)}` })
       : h('span'),
@@ -417,12 +444,14 @@ function checkRow({ model, verdict, evidence }) {
 
 async function runCheck(query) {
   const box = $('#check-result');
-  box.replaceChildren(h('p', { class: 'muted', text: `Checking “${query}”…` }));
-  history.replaceState(null, '', `${location.pathname}?check=${encodeURIComponent(query)}`);
+  // A pasted address names one model; anything else is a search.
+  const id = parseModelId(query);
+  box.replaceChildren(h('p', { class: 'muted', text: `Checking “${id || query}”…` }));
+  history.replaceState(null, '', `${location.pathname}?check=${encodeURIComponent(id || query)}`);
 
   let models;
   try {
-    models = query.includes('/') ? [await hfModel(query)] : await hfSearch(query);
+    models = id ? [await hfModel(id)] : await hfSearch(query);
   } catch (err) {
     console.error(err);
     box.replaceChildren(h('p', { class: 'muted', text: 'Hugging Face could not be reached. Try again in a moment.' }));
@@ -584,11 +613,14 @@ async function init() {
     state.archiveTotal = latest.count ?? stats.total?.qwen ?? 0;
     state.days = stats.days;
     addReleases(latest.releases);
+    state.lastSeen = readLastSeen();
     renderHero();
     renderFilters();
     renderFeed();
     renderNumbers();
     refreshTimes();
+    // From here on, what this visit showed is what the next one compares against.
+    writeLastSeen(state.releases[0]?.t ?? new Date().toISOString());
     if (new URLSearchParams(location.search).get('view') === 'rest') setView('rest');
   } catch (err) {
     console.error(err);

@@ -19,6 +19,7 @@ Qwen, and keeps the ones that pass in an archive.
   when its page is opened: the server checks Hugging Face and caches the answer.
 - **An archive** of every labelled release, searchable and filterable, and **a page per day**.
 - **A live checker** that runs the same classifier in your browser, against Hugging Face directly.
+  Paste a model address, an `org/name` id, or a word from a name.
 - **The Qwendex**: the share of new uploads that are Qwen, written up once a month.
 - **The other side of the ledger**: the uploads with no evidence of Qwen, and what they declare.
 - **A short guide for AI assistants** at `/llms.txt`, and the whole site as plain text at
@@ -122,6 +123,7 @@ there, so a reader that runs no JavaScript still gets the whole page.
 | `/llms-full.txt` | The same, plus the method, the about page, the questions people ask, and the newest 100 releases as plain text. |
 | `/sitemaps.xml` | The sitemap index: the fixed pages, the base-model pages, the day pages, and one file per day of model pages. |
 | `/feed.xml`, `/feed.json` | The newest Qwen releases, as RSS and as JSON Feed. |
+| `/feed.xml?base=<org>/<name>` | The newest releases built on one base model, as RSS, so a base can be watched. |
 | `/data/latest.json`, `/data/stats.json` | The newest 300 releases with their evidence, and the daily tallies. |
 | `/model/<org>/<name>` | A verdict for any public model, whether or not it is in the archive. |
 | `/qwen/` | Every model the Qwen organisation itself has published on Hugging Face, newest first, back to its first model. |

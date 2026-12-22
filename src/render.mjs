@@ -546,7 +546,7 @@ export function basePage({ base, result }) {
     shown < base.count ? ` Showing the newest ${num(shown)}, from the last 60 days.` : ''
   }</p>
 ${shown ? `<ol class="feed">\n${result.releases.map(releaseRow).join('\n')}\n</ol>` : '<p class="muted">None in the last 60 days.</p>'}
-<p class="more"><a href="/models/?base=${encodeURIComponent(base.id)}">Browse the archive filtered by this base</a></p>
+<p class="more"><a href="/models/?base=${encodeURIComponent(base.id)}">Browse the archive filtered by this base</a> &middot; <a href="/feed.xml?base=${encodeURIComponent(base.id)}">RSS feed of new ${esc(name)} fine-tunes</a></p>
 </section>`;
 
   const jsonLd = JSON.stringify({
@@ -573,6 +573,7 @@ ${shown ? `<ol class="feed">\n${result.releases.map(releaseRow).join('\n')}\n</o
     canonical: `${ORIGIN}/base-model/qwen/${base.slug}/`,
     active: 'archive',
     body,
+    head: `<link rel="alternate" type="application/rss+xml" title="${esc(name)} fine-tunes" href="/feed.xml?base=${encodeURIComponent(base.id)}">`,
     jsonLd,
     ogType: 'website',
     breadcrumbs: [['Is It Qwen?', '/'], ['Qwen fine-tunes', '/base-model/qwen/'], [`${name} fine-tunes`, `/base-model/qwen/${base.slug}/`]],
@@ -621,13 +622,21 @@ export function notFoundPage({ title, message, checkId }) {
 <p class="lede">${esc(message)}</p>
 <p>${checkId ? `<a href="/?check=${encodeURIComponent(checkId)}">Check this model now</a>, or <a href="/models/">browse the archive</a>.` : '<a href="/models/">Browse the archive</a>.'}</p>
 </section>`;
-  return layout({ title: `${title} | Is It Qwen?`, description: message, canonical: `${ORIGIN}/`, noindex: true, body });
+  // A page about one model previews that model's card, which never claims "Yes."
+  return layout({
+    title: `${title} | Is It Qwen?`,
+    description: message,
+    canonical: `${ORIGIN}/`,
+    noindex: true,
+    body,
+    image: checkId ? `${ORIGIN}/og/${encodeId(checkId)}.png` : undefined,
+    imageAlt: checkId ? `Is ${checkId.split('/')[1] || checkId} a Qwen model? No verdict yet.` : undefined,
+  });
 }
 
 /* The home page, the day pages, and the two prose pages. Everything a visitor
    or a crawler reads is in the HTML: the scripts only take over from there. */
 
-const HOME_FEED = 50;
 const monthFormat = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthName = (month) => monthFormat.format(new Date(`${month}-01T00:00:00Z`));
 
@@ -656,7 +665,7 @@ const plainText = (html) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export function homePage({ latest, stats, rest = null, view = 'qwen', officialCount = 0, officialNewest = null }) {
+export function homePage({ latest, stats, rest = null, view = 'qwen', officialNewest = null, checkId = null }) {
   const releases = latest?.releases ?? [];
   const archiveTotal = latest?.total ?? 0;
   const today = stats?.today ?? { date: null, models: 0, qwen: 0 };
@@ -732,12 +741,25 @@ export function homePage({ latest, stats, rest = null, view = 'qwen', officialCo
 ${officialNewest ? `<p class="latest" id="official-latest"><span class="label">From the Qwen team</span><a href="${esc(modelPath(officialNewest.id))}">${esc(officialNewest.id)}</a>, ${esc(formatDate(officialNewest.t))}. <a href="/qwen/">Every official release</a></p>` : ''}
 </section>
 
+<section class="section" id="check" aria-labelledby="check-title">
+<div class="section-head">
+<h2 id="check-title">Check a model</h2>
+<p class="muted">Any public model on Hugging Face: its address, its id, or a word from its name.</p>
+</div>
+<form class="check-form" id="check-form" role="search">
+<label class="visually-hidden" for="check-input">Model address, id, or name</label>
+<input id="check-input" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="https://huggingface.co/unsloth/Qwen3-8B, or just hermes">
+<button type="submit" class="button button-primary">Check</button>
+</form>
+<div class="check-result" id="check-result" role="status" aria-live="polite"></div>
+</section>
+
 <section class="section" id="feed" aria-labelledby="feed-title">
 <div class="section-head">
 <h2 id="feed-title">${isRest ? 'What the rest of Hugging Face is built on' : 'Latest Qwen releases'}</h2>
 <p class="muted" id="feed-count"${isRest ? ' hidden' : ''}>${releases.length ? `${num(releases.length)} of ${num(archiveTotal)} shown, newest first` : 'No releases recorded yet.'}</p>
 </div>
-<p class="lede">Every new model release on Hugging Face, checked for Qwen${since ? ` since ${esc(formatDate(since))}` : ''}. ${num(archiveTotal)} releases are archived, each with the evidence that decided it${officialCount ? `, including ${num(officialCount)} from the Qwen organisation itself` : ''}.</p>
+<p class="lede">${num(archiveTotal)} releases archived${since ? ` since ${esc(formatDate(since))}` : ''}, each with the evidence that decided it.</p>
 <div class="views" id="feed-views" role="group" aria-label="What to show">
 <button type="button" class="view" data-view="qwen" aria-pressed="${!isRest}">Qwen releases</button>
 <button type="button" class="view" data-view="rest" aria-pressed="${isRest}">What the rest of Hugging Face is built on</button>
@@ -754,19 +776,6 @@ ${isRest ? restHtml : '<p class="muted" id="rest-count"></p>\n<ol class="ranked"
 <a href="/models/">Browse the full archive</a>
 <p class="muted" id="feed-end" hidden></p>
 </div>
-</section>
-
-<section class="section" id="check" aria-labelledby="check-title">
-<div class="section-head">
-<h2 id="check-title">Check a model</h2>
-<p class="muted">Any public model on Hugging Face: its id, or a word from its name.</p>
-</div>
-<form class="check-form" id="check-form" role="search">
-<label class="visually-hidden" for="check-input">Model id or name</label>
-<input id="check-input" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="unsloth/Qwen3-8B, or just hermes">
-<button type="submit" class="button button-primary">Check</button>
-</form>
-<div class="check-result" id="check-result" role="status" aria-live="polite"></div>
 </section>
 
 <section class="section" id="numbers" aria-labelledby="numbers-title">
@@ -796,16 +805,7 @@ ${isRest ? restHtml : '<p class="muted" id="rest-count"></p>\n<ol class="ranked"
 <p class="more"><a href="/models/?view=rest">What the rest of Hugging Face is built on</a></p>
 </section>
 
-<section class="section prose" aria-labelledby="how-title">
-<h2 id="how-title">How a verdict is reached</h2>
-<p>Every hour, the newest uploads on Hugging Face are read and checked for Qwen. A model is
-labelled when its repository declares a Qwen base model, when its base model is itself
-Qwen, or when its config gives the architecture away. Only when none of that is available
-does the name alone count, and the label says so.</p>
-<p>When nothing points to Qwen, the verdict is &ldquo;no evidence found&rdquo;, not &ldquo;not
-Qwen&rdquo;. Plenty of models say nothing about where they came from.</p>
-<p class="links"><a href="/methodology/">Read the method</a><a href="/qwen/">Official Qwen releases</a><a href="/releases/">Qwen releases by day</a><a href="/not-qwen/">Models that are not Qwen</a><a href="/about/">About this site</a></p>
-</section>`;
+`;
 
   return layout({
     title: 'Is It Qwen? Yes. Every new Qwen release, checked.',
@@ -816,12 +816,14 @@ Qwen&rdquo;. Plenty of models say nothing about where they came from.</p>
     jsonLd,
     ogType: 'website',
     noindex: isRest,
+    image: checkId ? `${ORIGIN}/og/${encodeId(checkId)}.png` : undefined,
+    imageAlt: checkId ? `Is ${checkId} a Qwen model?` : undefined,
     head: `<link rel="preload" href="/fonts/big-shoulders-display-900.woff2" as="font" type="font/woff2" crossorigin>
 <script type="module" src="/js/app.js"></script>`,
   });
 }
 
-export function releasesIndexPage({ days, stats = null, trackingSince = null, officialCount = 0, officialSince = null }) {
+export function releasesIndexPage({ days, stats = null, trackingSince = null, officialSince = null }) {
   const counted = new Map((stats?.days ?? []).map((day) => [day.date, day]));
   const months = new Map();
   for (const day of days) {

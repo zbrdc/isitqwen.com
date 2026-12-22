@@ -8,6 +8,7 @@ import {
   methodologyPage,
   modelPage,
   noEvidencePage,
+  notFoundPage,
   officialPage,
   releasesIndexPage,
 } from '../src/render.mjs';
@@ -256,9 +257,12 @@ test('the archive and the home page count the Qwen organisation’s own releases
   assert.match(archive, /900 releases labelled Qwen, newest first\. Including <a href="\/qwen\/">471 from the Qwen organisation itself<\/a>\./);
   assert.match(archive, /including the Qwen organisation’s own releases\./);
 
-  const home = homePage({ latest: { releases: [release('org/model')], total: 900 }, stats, officialCount: 471 });
-  assert.match(home, /900 releases are archived, each with the evidence that decided it, including 471 from the Qwen organisation itself\./);
-  assert.match(home, /href="\/qwen\/">Official Qwen releases</);
+  // The home page says less: one line about the archive, and the checker first.
+  const home = homePage({ latest: { releases: [release('org/model')], total: 900 }, stats });
+  assert.match(home, /900 releases archived since December 10, 2026, each with the evidence that decided it\./);
+  assert.match(home, /<a href="\/qwen\/">Official releases<\/a>/);
+  assert.ok(home.indexOf('id="check"') < home.indexOf('id="feed"'), 'the checker comes before the feed');
+  assert.doesNotMatch(home, /how-title/, 'the method is on its own page, not on the home page');
 });
 
 test('the day index warns that days before tracking hold only official releases', () => {
@@ -308,6 +312,20 @@ test('the official page names its newest release in the lede and the description
   });
   assert.match(html, /The newest is <a href="\/model\/Qwen\/Qwen4-35B-A3B">Qwen\/Qwen4-35B-A3B<\/a>, released December 3, 2026\./);
   assert.match(html, /The newest is Qwen\/Qwen4-35B-A3B\. Each with its date and the base model it declares\./);
+});
+
+test('a page about one model previews that model, never the site card that says Yes', () => {
+  const checked = homePage({ latest: { releases: [release('org/model')], total: 1 }, stats, checkId: 'org/model' });
+  assert.match(checked, /<meta property="og:image" content="https:\/\/isitqwen\.com\/og\/org\/model\.png">/);
+
+  const home = homePage({ latest: { releases: [release('org/model')], total: 1 }, stats });
+  assert.match(home, /<meta property="og:image" content="https:\/\/isitqwen\.com\/og\.png">/);
+
+  const failed = notFoundPage({ title: 'Busy', message: 'Too many models are being checked at once.', checkId: 'org/model' });
+  assert.match(failed, /<meta property="og:image" content="https:\/\/isitqwen\.com\/og\/org\/model\.png">/);
+
+  const unrelated = notFoundPage({ title: 'Page not found', message: 'There is nothing at this address.' });
+  assert.match(unrelated, /<meta property="og:image" content="https:\/\/isitqwen\.com\/og\.png">/);
 });
 
 test('a model page offers the badge as a preview, Markdown and HTML', () => {

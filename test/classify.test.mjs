@@ -5,10 +5,28 @@ import {
   describeEvidence,
   fingerprintFromConfig,
   fromHuggingFace,
+  parseModelId,
   resolveQwenAncestry,
 } from '../site/js/classify.js';
 
 const model = (over = {}) => ({ id: 'someone/thing', bases: [], tags: [], fingerprint: null, ...over });
+
+test('a pasted address or id names one model; anything else is a search', () => {
+  for (const pasted of [
+    'unsloth/Qwen3-8B',
+    'https://huggingface.co/unsloth/Qwen3-8B',
+    'http://www.huggingface.co/unsloth/Qwen3-8B/',
+    'huggingface.co/unsloth/Qwen3-8B',
+    'https://huggingface.co/unsloth/Qwen3-8B/tree/main',
+    'https://huggingface.co/unsloth/Qwen3-8B/blob/main/config.json',
+    'https://huggingface.co/unsloth/Qwen3-8B?library=transformers',
+  ]) {
+    assert.equal(parseModelId(pasted), 'unsloth/Qwen3-8B', pasted);
+  }
+  for (const search of ['hermes', '', '   ', 'qwen 3/8b', 'https://example.com/a/b', 'ftp://huggingface.co/a/b', null, undefined, 42]) {
+    assert.equal(parseModelId(search), null, String(search));
+  }
+});
 
 test('fromHuggingFace reads the declared base and relation', () => {
   const m = fromHuggingFace({

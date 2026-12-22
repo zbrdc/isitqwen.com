@@ -45,6 +45,31 @@ const looksLikeId = (value) => /^[^/\s]+\/[^/\s]+$/.test(value);
 /** A release gets a page only when the evidence is more than its name. */
 export const hasPage = (release) => Boolean(release.tier);
 
+/**
+ * An RSS feed of releases, each with its evidence in one line. The build writes
+ * the site-wide feed with it; the server writes one feed per base model.
+ */
+export function rssXml({ releases, title = 'Is It Qwen?', description = 'New model releases that are Qwen.', link = `${ORIGIN}/`, generatedAt }) {
+  const items = releases.map((release) => {
+    const href = hasPage(release) ? ORIGIN + modelPath(release.id) : `https://huggingface.co/${encodeId(release.id)}`;
+    return [
+      '    <item>',
+      `      <title>${xml(`${release.id} is Qwen`)}</title>`,
+      `      <link>${xml(href)}</link>`,
+      `      <guid isPermaLink="false">${xml(release.id)}</guid>`,
+      `      <pubDate>${new Date(release.t).toUTCString()}</pubDate>`,
+      `      <description>${xml(describeEvidence(release.ev[0]))}</description>`,
+      '    </item>',
+    ].join('\n');
+  });
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n` +
+    `    <title>${xml(title)}</title>\n    <link>${xml(link)}</link>\n` +
+    `    <description>${xml(description)}</description>\n    <language>en</language>\n` +
+    `    <lastBuildDate>${new Date(generatedAt).toUTCString()}</lastBuildDate>\n${items.join('\n')}\n  </channel>\n</rss>\n`
+  );
+}
+
 function buildBases(sorted) {
   const bases = new Map();
   for (const release of sorted) {
@@ -306,26 +331,7 @@ export async function build({ changedDays } = {}) {
   );
 
   // RSS: the newest releases, each with its evidence in one line.
-  const items = sorted.slice(0, FEED_COUNT).map((release) => {
-    const link = hasPage(release) ? ORIGIN + modelPath(release.id) : `https://huggingface.co/${encodeId(release.id)}`;
-    const evidence = describeEvidence(release.ev[0]);
-    return [
-      '    <item>',
-      `      <title>${xml(`${release.id} is Qwen`)}</title>`,
-      `      <link>${xml(link)}</link>`,
-      `      <guid isPermaLink="false">${xml(release.id)}</guid>`,
-      `      <pubDate>${new Date(release.t).toUTCString()}</pubDate>`,
-      `      <description>${xml(evidence)}</description>`,
-      '    </item>',
-    ].join('\n');
-  });
-  await writeFile(
-    path.join(FILES.site, 'feed.xml'),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n` +
-      `    <title>Is It Qwen?</title>\n    <link>${ORIGIN}/</link>\n` +
-      `    <description>New model releases that are Qwen.</description>\n    <language>en</language>\n` +
-      `    <lastBuildDate>${new Date(generatedAt).toUTCString()}</lastBuildDate>\n${items.join('\n')}\n  </channel>\n</rss>\n`,
-  );
+  await writeFile(path.join(FILES.site, 'feed.xml'), rssXml({ releases: sorted.slice(0, FEED_COUNT), generatedAt }));
 
   const jsonItems = sorted.slice(0, FEED_COUNT).map((release) => ({
     id: release.id,

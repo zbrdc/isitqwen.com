@@ -183,9 +183,19 @@ function encodePng(image) {
 
 /**
  * The card for one verdict: the model's name, the answer, and the evidence.
- * `verdict` is 'yes' | 'name' | 'none'.
+ * `verdict` is 'yes' | 'name' | 'none' | 'missing' (no such public model) |
+ * 'unknown' (it could not be checked). Anything unrecognised, and any card
+ * drawn without a verdict, says so: this card is what a shared link previews.
  */
-export function cardPng({ id, verdict = 'yes', detail = '' }) {
+const ANSWERS = {
+  yes: 'YES.',
+  name: 'NAME ONLY.',
+  none: 'NO EVIDENCE.',
+  missing: 'NOT ON THE HUB.',
+  unknown: 'NOT CHECKED.',
+};
+
+export function cardPng({ id, verdict = 'unknown', detail = '' }) {
   const image = Buffer.alloc(WIDTH * HEIGHT * 4);
   for (let i = 0; i < WIDTH * HEIGHT; i++) {
     image[i * 4] = PAPER[0];
@@ -232,7 +242,7 @@ export function cardPng({ id, verdict = 'yes', detail = '' }) {
   const nameHeight = nameLines.length * nameStep - 10;
 
   // The answer, in red, as large as the width allows.
-  const answer = verdict === 'yes' ? 'YES.' : verdict === 'name' ? 'NAME ONLY.' : 'NO EVIDENCE.';
+  const answer = ANSWERS[verdict] || ANSWERS.unknown;
   const answerScale = fitScale(answer, usable, { from: 22, min: 6 });
   const answerY = nameY + nameHeight + 28;
   drawText(image, answer, margin, answerY, answerScale, RED);

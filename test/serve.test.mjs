@@ -212,6 +212,35 @@ test('a model page advertises a social card of its own', async (t) => {
   assert.equal(png.readUInt32BE(20), 630);
 });
 
+test('a base model has a feed of its own, and the site-wide feed is still a file', async (t) => {
+  const indexRes = await fetch(`${base}/data/index.json`);
+  if (indexRes.status !== 200) return t.skip('site/data has not been built in this checkout');
+  const index = await indexRes.json();
+  const bases = await (await fetch(`${base}/data/bases.json`)).json();
+  const baseId = bases?.bases?.[0]?.id;
+  if (!baseId) return t.skip('no base models in this checkout');
+
+  const res = await fetch(`${base}/feed.xml?base=${encodeURIComponent(baseId)}`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /application\/rss\+xml/);
+  const xml = await res.text();
+  assert.match(xml, /<rss version="2\.0">/);
+  assert.ok(xml.includes(`<title>${baseId} fine-tunes | Is It Qwen?</title>`), 'the feed names its base');
+  // What it lists comes from the archive.
+  const ids = [...xml.matchAll(/<guid isPermaLink="false">([^<]+)<\/guid>/g)].map((m) => m[1]);
+  assert.ok(ids.length > 0, 'the base has releases');
+  for (const id of ids) {
+    assert.ok(index.ids[id], `${id} is in the archive`);
+  }
+
+  const plain = await fetch(`${base}/feed.xml`);
+  assert.equal(plain.status, 200);
+  assert.match(await plain.text(), /<title>Is It Qwen\?<\/title>/);
+
+  const bad = await fetch(`${base}/feed.xml?base=nonsense`);
+  assert.equal(bad.status, 404);
+});
+
 test('the official releases page answers, and its bare address redirects', async () => {
   const res = await fetch(`${base}/qwen/`);
   assert.equal(res.status, 200);

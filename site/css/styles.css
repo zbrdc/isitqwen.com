@@ -528,6 +528,12 @@ a:hover {
   vertical-align: 0.1em;
 }
 
+/* What came out since the visitor's last visit. */
+.tag--new {
+  border-color: var(--stamp);
+  color: var(--stamp);
+}
+
 .feed-foot {
   display: flex;
   flex-wrap: wrap;
