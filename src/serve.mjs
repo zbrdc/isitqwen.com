@@ -248,21 +248,28 @@ async function homeRoute(res, params) {
   );
 }
 
-/** The newest releases built on one base model, as RSS: a way to watch a base. */
-async function baseFeedRoute(res, base) {
-  if (!/^[^/\s]+\/[^/\s]+$/.test(base)) {
-    return notFound(res, { title: 'No such base model', message: 'A base-model feed lives at /feed.xml?base=<organisation>/<name>.' });
+/** The newest releases for one base model or one publisher, as RSS: a way to watch either. */
+async function feedRoute(res, params) {
+  const base = (params.get('base') || '').trim();
+  const org = (params.get('org') || '').trim();
+  const key = base || org;
+  const shape = base ? /^[^/\s]+\/[^/\s]+$/ : /^[^/\s]+$/;
+  if (!key || !shape.test(key) || looksLikeSecret(key)) {
+    return notFound(res, {
+      title: 'No such feed',
+      message: 'A feed of one base model lives at /feed.xml?base=<organisation>/<name>, and of one publisher at /feed.xml?org=<organisation>.',
+    });
   }
-  const { releases } = await listReleases({ perPage: PER_PAGE, base, maxDays: 60 });
+  const { releases } = await listReleases({ perPage: PER_PAGE, maxDays: 60, ...(base ? { base } : { org }) });
   send(
     res,
     200,
     'application/rss+xml; charset=utf-8',
     rssXml({
       releases,
-      title: `${base} fine-tunes | Is It Qwen?`,
-      description: `New model releases based on ${base}.`,
-      link: `https://${CANONICAL_HOST}/models/?base=${encodeURIComponent(base)}`,
+      title: base ? `${base} fine-tunes | Is It Qwen?` : `${org} on Is It Qwen?`,
+      description: base ? `New model releases based on ${base}.` : `New Qwen releases published by ${org}.`,
+      link: `https://${CANONICAL_HOST}/models/?${base ? `base=${encodeURIComponent(base)}` : `org=${encodeURIComponent(org)}`}`,
       generatedAt: new Date().toISOString(),
     }),
     { cache: PAGE_CACHE },
@@ -575,7 +582,7 @@ async function handle(req, res) {
   // The conventional sitemap address leads to the index the build writes.
   if (pathname === '/sitemap.xml') return redirect(res, '/sitemaps.xml');
   // The site-wide feed is a file; with a base it is this month's releases on that base.
-  if (pathname === '/feed.xml' && url.searchParams.get('base')) return baseFeedRoute(res, url.searchParams.get('base'));
+  if (pathname === '/feed.xml' && (url.searchParams.get('base') || url.searchParams.get('org'))) return feedRoute(res, url.searchParams);
   if (pathname === '/qwen') return redirect(res, '/qwen/');
   if (pathname === '/qwen/') return officialRoute(res);
   if (pathname === '/models') return redirect(res, `/models/${url.search}`);

@@ -29,6 +29,10 @@ const hfUrl = (id) => `https://huggingface.co/${encodeId(id)}`;
 const looksLikeId = (value) => /^[^/\s]+\/[^/\s]+$/.test(value);
 const hasPage = (release) => Boolean(release.tier);
 
+/** A pre-filled message about one verdict, for the page that shows it. */
+const reportHref = (id) =>
+  `mailto:dev@isitqwen.com?subject=${encodeURIComponent(`Verdict for ${id}`)}&body=${encodeURIComponent(`The verdict for ${id} looks wrong. What I see instead: `)}`;
+
 const numberFormat = new Intl.NumberFormat('en');
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
 const shortDateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -318,6 +322,7 @@ ${rows}
 </table>
 </div>
 <p class="muted">Every verdict is reached the same way, and the evidence is ranked: <a href="/methodology/">how a verdict is reached</a>.</p>
+<p class="muted">This verdict looks wrong? <a href="${esc(reportHref(release.id))}">Report it</a>.</p>
 
 <h2>Facts</h2>
 <dl class="facts">
@@ -414,6 +419,8 @@ export function archivePage({ result, page, perPage, params, view = 'releases', 
   ].filter(Boolean);
 
   const filtered = filters.length > 0;
+  // A list narrowed to one base model or one publisher can be followed.
+  const feed = params.base ? `base=${encodeURIComponent(params.base)}` : params.org ? `org=${encodeURIComponent(params.org)}` : '';
   const dayTable =
     !filtered && page === 1 && days.length
       ? `<h2>By day</h2>\n${dataTable(['Day', 'Qwen releases'], days.map((day) => [`<a href="/releases/${esc(day.date)}/">${esc(formatDate(day.date))}</a>`, num(day.count)]))}\n<p class="more"><a href="/releases/">Every day of the archive</a></p>`
@@ -451,7 +458,7 @@ ${viewTabs('releases')}
 ${params.base ? `<input type="hidden" name="base" value="${esc(params.base)}">` : ''}
 <button type="submit" class="button button-primary">Search</button>
 </form>
-${filters.length ? `<p class="filters-note">${filters.map(([label, value]) => `${esc(label)}: <strong>${esc(value)}</strong>`).join(' &middot; ')} &middot; <a href="/models/">clear</a></p>` : ''}
+${filters.length ? `<p class="filters-note">${filters.map(([label, value]) => `${esc(label)}: <strong>${esc(value)}</strong>`).join(' &middot; ')} &middot; <a href="/models/">clear</a>${feed ? ` &middot; <a href="/feed.xml?${feed}">follow by RSS</a>` : ''}</p>` : ''}
 ${suggestions.length ? `<p class="more">Also: ${suggestions.map((s) => (s.kind === 'base' ? `<a href="/base-model/qwen/${esc(s.slug)}/">${num(s.count)} fine-tunes of ${esc(s.id)}</a>` : `<a href="/models/?org=${encodeURIComponent(s.id)}">${num(s.count)} releases by ${esc(s.id)}</a>`)).join(' &middot; ')}</p>` : ''}
 ${shown ? `<ol class="feed">\n${releases.map(releaseRow).join('\n')}\n</ol>` : '<p class="muted">Nothing matches.</p>'}
 ${pager}
@@ -603,6 +610,7 @@ ${model?.createdAt ? `<dt>Released</dt><dd><time datetime="${esc(model.createdAt
 </dl>
 <h2>What &ldquo;no evidence found&rdquo; means</h2>
 <p>It means exactly that, and nothing more. The base model can be left out of the model card, and a config file can be rewritten or missing. The <a href="/methodology/">method</a> describes every kind of evidence and its limits, and the <a href="/not-qwen/">other side of the ledger</a> counts the uploads that showed none.</p>
+<p class="muted">This verdict looks wrong? <a href="${esc(reportHref(id))}">Report it</a>.</p>
 <p class="more"><a href="/models/">Browse the archive of Qwen releases</a> &middot; <a href="/releases/">Qwen releases by day</a></p>
 </article>`;
   return layout({

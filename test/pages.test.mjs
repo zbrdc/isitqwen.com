@@ -354,6 +354,25 @@ test('a search that names a base model or a publisher points at what it means', 
   assert.doesNotMatch(plain, /Also:/);
 });
 
+test('a verdict can be reported from the page that shows it', () => {
+  const page = modelPage(release('org/model'), []);
+  assert.match(page, /<a href="mailto:dev@isitqwen\.com\?subject=Verdict%20for%20org%2Fmodel&amp;body=[^"]+">Report it<\/a>/);
+
+  const none = noEvidencePage({ id: 'org/model', model: { bases: [] }, checkedAt: '2026-12-11T04:00:00.000Z' });
+  assert.match(none, /<a href="mailto:dev@isitqwen\.com\?subject=Verdict%20for%20org%2Fmodel&amp;body=[^"]+">Report it<\/a>/);
+});
+
+test('an archive list narrowed to a base model or a publisher can be followed', () => {
+  const base = archivePage({ result: { releases: [], total: 0, windowed: true }, page: 1, perPage: 50, params: { base: 'Qwen/Qwen3-8B' } });
+  assert.match(base, /<a href="\/feed\.xml\?base=Qwen%2FQwen3-8B">follow by RSS<\/a>/);
+
+  const org = archivePage({ result: { releases: [], total: 0, windowed: true }, page: 1, perPage: 50, params: { org: 'unsloth' } });
+  assert.match(org, /<a href="\/feed\.xml\?org=unsloth">follow by RSS<\/a>/);
+
+  const plain = archivePage({ result: { releases: [], total: 0, windowed: false }, page: 1, perPage: 50, params: {} });
+  assert.doesNotMatch(plain, /follow by RSS/);
+});
+
 test('a model page offers the badge as a preview, Markdown and HTML', () => {
   const html = modelPage(release('org/model'), []);
   assert.match(html, /<p class="badge-preview"><img src="\/badge\/org\/model\.svg" alt="Is it Qwen\? Yes"><\/p>/);

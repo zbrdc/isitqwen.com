@@ -241,6 +241,26 @@ test('a base model has a feed of its own, and the site-wide feed is still a file
   assert.equal(bad.status, 404);
 });
 
+test('a publisher has a feed of its own', async (t) => {
+  const indexRes = await fetch(`${base}/data/index.json`);
+  if (indexRes.status !== 200) return t.skip('site/data has not been built in this checkout');
+  const index = await indexRes.json();
+  const id = Object.keys(index.ids ?? {})[0];
+  if (!id) return t.skip('the archive is empty in this checkout');
+  const org = id.split('/')[0];
+
+  const res = await fetch(`${base}/feed.xml?org=${encodeURIComponent(org)}`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /application\/rss\+xml/);
+  const xml = await res.text();
+  assert.ok(xml.includes(`<title>${org} on Is It Qwen?</title>`), 'the feed names its publisher');
+  for (const guid of [...xml.matchAll(/<guid isPermaLink="false">([^<]+)<\/guid>/g)].map((m) => m[1])) {
+    assert.ok(guid.startsWith(`${org}/`), `${guid} is published by ${org}`);
+  }
+
+  assert.equal((await fetch(`${base}/feed.xml?org=one/two`)).status, 404);
+});
+
 test('a search that names a base model points at its fine-tunes', async (t) => {
   const basesRes = await fetch(`${base}/data/bases.json`);
   if (basesRes.status !== 200) return t.skip('site/data has not been built in this checkout');
