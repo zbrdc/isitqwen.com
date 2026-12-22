@@ -400,7 +400,7 @@ ${bases.length > rows.length ? `<p class="muted">The ${num(rows.length)} most co
   });
 }
 
-export function archivePage({ result, page, perPage, params, trackingSince, view = 'releases', rest = null, days = [], officialCount = 0 }) {
+export function archivePage({ result, page, perPage, params, view = 'releases', rest = null, days = [], officialCount = 0, suggestions = [] }) {
   if (view === 'rest') return restPage(rest);
   const { releases, total, windowed } = result;
   const shown = releases.length;
@@ -452,6 +452,7 @@ ${params.base ? `<input type="hidden" name="base" value="${esc(params.base)}">` 
 <button type="submit" class="button button-primary">Search</button>
 </form>
 ${filters.length ? `<p class="filters-note">${filters.map(([label, value]) => `${esc(label)}: <strong>${esc(value)}</strong>`).join(' &middot; ')} &middot; <a href="/models/">clear</a></p>` : ''}
+${suggestions.length ? `<p class="more">Also: ${suggestions.map((s) => (s.kind === 'base' ? `<a href="/base-model/qwen/${esc(s.slug)}/">${num(s.count)} fine-tunes of ${esc(s.id)}</a>` : `<a href="/models/?org=${encodeURIComponent(s.id)}">${num(s.count)} releases by ${esc(s.id)}</a>`)).join(' &middot; ')}</p>` : ''}
 ${shown ? `<ol class="feed">\n${releases.map(releaseRow).join('\n')}\n</ol>` : '<p class="muted">Nothing matches.</p>'}
 ${pager}
 ${dayTable}
@@ -752,6 +753,8 @@ ${officialNewest ? `<p class="latest" id="official-latest"><span class="label">F
 <button type="submit" class="button button-primary">Check</button>
 </form>
 <div class="check-result" id="check-result" role="status" aria-live="polite"></div>
+<p class="muted" id="recent" hidden></p>
+<p class="muted">To check from anywhere, add a search engine for this site with the address ${code('https://isitqwen.com/?check=%s')}: its keyword plus any model address or id, typed in the address bar, opens the verdict here.</p>
 </section>
 
 <section class="section" id="feed" aria-labelledby="feed-title">

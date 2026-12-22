@@ -330,6 +330,29 @@ async function dayRoute(res, date, params) {
   );
 }
 
+/**
+ * What a search probably means when it is not a model id: a base model or a
+ * publisher. The archive search matches ids only, so without this a search for
+ * a base model misses every fine-tune of it.
+ */
+function suggest(q, index, bases) {
+  if (!q) return [];
+  const needle = q.toLowerCase();
+  const found = [];
+  for (const base of bases) {
+    if (base.id.toLowerCase().includes(needle)) found.push({ kind: 'base', id: base.id, slug: base.slug, count: base.count });
+  }
+  const orgs = new Map();
+  for (const id of index.idDates.keys()) {
+    const cut = id.indexOf('/');
+    if (cut < 0) continue;
+    const org = id.slice(0, cut);
+    if (org.toLowerCase().includes(needle)) orgs.set(org, (orgs.get(org) ?? 0) + 1);
+  }
+  for (const [id, count] of orgs) found.push({ kind: 'org', id, count });
+  return found.sort((a, b) => b.count - a.count).slice(0, 3);
+}
+
 async function archiveRoute(res, params) {
   // The second view of the list: what the rest of Hugging Face is built on.
   if (params.get('view') === 'rest') {
@@ -353,12 +376,20 @@ async function archiveRoute(res, params) {
       message: `${searched ? 'That search has' : 'The archive has'} ${pages} ${pages === 1 ? 'page' : 'pages'} of releases. Page ${page} does not exist.`,
     });
   }
-  const [stats, index] = await Promise.all([getStats(), getIndex()]);
+  const [index, bases] = await Promise.all([getIndex(), getBases()]);
   const days = index.dates.slice(0, 14).map((date) => ({ date, count: index.counts[date] ?? 0 }));
   html(
     res,
     200,
-    archivePage({ result, page, perPage: PER_PAGE, params: query, trackingSince: stats?.trackingSince, days, officialCount: index.official ?? 0 }),
+    archivePage({
+      result,
+      page,
+      perPage: PER_PAGE,
+      params: query,
+      days,
+      officialCount: index.official ?? 0,
+      suggestions: suggest(query.q, index, bases),
+    }),
   );
 }
 

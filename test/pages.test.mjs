@@ -328,6 +328,32 @@ test('a page about one model previews that model, never the site card that says 
   assert.match(unrelated, /<meta property="og:image" content="https:\/\/isitqwen\.com\/og\.png">/);
 });
 
+test('the home page offers the checker as a search-engine shortcut, and keeps recent checks', () => {
+  const html = homePage({ latest: { releases: [release('org/model')], total: 1 }, stats });
+  assert.match(html, /<code>https:\/\/isitqwen\.com\/\?check=%s<\/code>/);
+  assert.match(html, /<p class="muted" id="recent" hidden><\/p>/);
+});
+
+test('a search that names a base model or a publisher points at what it means', () => {
+  const html = archivePage({
+    result: { releases: [], total: 0, windowed: true },
+    page: 1,
+    perPage: 50,
+    params: { q: 'Qwen3-8B' },
+    suggestions: [
+      { kind: 'base', id: 'Qwen/Qwen3-8B', slug: 'qwen3-8b', count: 1204 },
+      { kind: 'org', id: 'unsloth', count: 87 },
+    ],
+  });
+  assert.match(
+    html,
+    /Also: <a href="\/base-model\/qwen\/qwen3-8b\/">1,204 fine-tunes of Qwen\/Qwen3-8B<\/a> &middot; <a href="\/models\/\?org=unsloth">87 releases by unsloth<\/a>/,
+  );
+
+  const plain = archivePage({ result: { releases: [], total: 0, windowed: false }, page: 1, perPage: 50, params: {} });
+  assert.doesNotMatch(plain, /Also:/);
+});
+
 test('a model page offers the badge as a preview, Markdown and HTML', () => {
   const html = modelPage(release('org/model'), []);
   assert.match(html, /<p class="badge-preview"><img src="\/badge\/org\/model\.svg" alt="Is it Qwen\? Yes"><\/p>/);

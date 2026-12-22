@@ -12,6 +12,13 @@
 
 /** Any id that mentions Qwen counts: the official org, mirrors, and re-uploads. */
 export const QWEN = /qwen/i;
+
+/**
+ * True when an id carries something shaped like a Hugging Face access token.
+ * One upload was named after a token, so nothing shaped like a secret is
+ * archived, counted, checked or remembered.
+ */
+export const looksLikeSecret = (value) => /hf_[A-Za-z0-9]{20,}/.test(String(value ?? ''));
 const OFFICIAL = /^Qwen\//;
 
 /** Evidence tiers, strongest first. */

@@ -241,6 +241,17 @@ test('a base model has a feed of its own, and the site-wide feed is still a file
   assert.equal(bad.status, 404);
 });
 
+test('a search that names a base model points at its fine-tunes', async (t) => {
+  const basesRes = await fetch(`${base}/data/bases.json`);
+  if (basesRes.status !== 200) return t.skip('site/data has not been built in this checkout');
+  const top = (await basesRes.json())?.bases?.[0];
+  if (!top) return t.skip('no base models in this checkout');
+
+  const html = await (await fetch(`${base}/models/?q=${encodeURIComponent(top.id.split('/')[1])}`)).text();
+  assert.match(html, /fine-tunes of/);
+  assert.ok(html.includes(`/base-model/qwen/${top.slug}/`), 'it links the hub page for that base');
+});
+
 test('an address shaped like a credential is refused, and never echoed', async () => {
   // Built, not written out: a literal token in this file would itself be a leak.
   const id = `mista77lee/hf_${'b'.repeat(30)}`;

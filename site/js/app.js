@@ -6,6 +6,7 @@ import {
   fingerprintFromConfig,
   fromHuggingFace,
   isQwenId,
+  looksLikeSecret,
   parseModelId,
   resolveQwenAncestry,
 } from './classify.js';
@@ -14,6 +15,8 @@ const HF = 'https://huggingface.co';
 const EXPAND = ['baseModels', 'cardData', 'tags', 'createdAt', 'pipeline_tag'];
 const PAGE_SIZE = 50;
 const LAST_SEEN_KEY = 'isitqwen:lastSeen';
+const RECENT_KEY = 'isitqwen:recent';
+const RECENT_LIMIT = 10;
 
 /** When the visitor was last here, so the feed can mark what is new since. */
 function readLastSeen() {
@@ -30,6 +33,36 @@ function writeLastSeen(iso) {
   } catch {
     // Nothing to do; the next visit simply has nothing to compare with.
   }
+}
+
+/** The models this browser checked, newest first. */
+function readRecent() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string' && !looksLikeSecret(id)).slice(0, RECENT_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+function renderRecent() {
+  const box = $('#recent');
+  const ids = readRecent();
+  box.hidden = ids.length === 0;
+  box.replaceChildren(
+    'Recently checked: ',
+    ...ids.flatMap((id, index) => [index > 0 ? ' · ' : '', h('a', { href: `/model/${encodeId(id)}`, text: id })]),
+  );
+}
+
+function rememberCheck(id) {
+  const ids = [id, ...readRecent().filter((other) => other !== id)].slice(0, RECENT_LIMIT);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(ids));
+  } catch {
+    // The list is a convenience; the verdict is on the page either way.
+  }
+  renderRecent();
 }
 
 const KIND_LABELS = {
@@ -479,6 +512,8 @@ async function runCheck(query) {
       text: found.length > 1 ? `Checked the first ${found.length} matches against Hugging Face just now.` : 'Checked against Hugging Face just now.',
     }),
   );
+  // One model checked is worth keeping: it comes back on the next visit.
+  if (found.length === 1 && !looksLikeSecret(found[0].id)) rememberCheck(found[0].id);
 }
 
 // Numbers
@@ -582,6 +617,7 @@ function setView(view) {
 // Start
 
 async function init() {
+  renderRecent();
   $('#feed-views').addEventListener('click', (event) => {
     const button = event.target.closest('.view');
     if (button) setView(button.dataset.view);
