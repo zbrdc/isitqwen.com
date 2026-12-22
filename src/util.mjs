@@ -1,3 +1,10 @@
+/**
+ * True when an id carries something shaped like a Hugging Face access token.
+ * One upload was named after a token, so nothing shaped like a secret is
+ * archived, counted, checked or echoed back.
+ */
+export const looksLikeSecret = (value) => /hf_[A-Za-z0-9]{20,}/.test(String(value ?? ''));
+
 /** URL slug for a base model's hub page, e.g. Qwen/Qwen3-8B -> qwen3-8b. */
 export function baseSlug(id) {
   const [org, name] = id.split('/');

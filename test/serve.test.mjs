@@ -241,6 +241,17 @@ test('a base model has a feed of its own, and the site-wide feed is still a file
   assert.equal(bad.status, 404);
 });
 
+test('an address shaped like a credential is refused, and never echoed', async () => {
+  // Built, not written out: a literal token in this file would itself be a leak.
+  const id = `mista77lee/hf_${'b'.repeat(30)}`;
+  const page = await fetch(`${base}/model/${id}`);
+  assert.equal(page.status, 404);
+  assert.doesNotMatch(await page.text(), /hf_/);
+
+  const card = await fetch(`${base}/og/${id}.png`);
+  assert.equal(card.status, 404);
+});
+
 test('the official releases page answers, and its bare address redirects', async () => {
   const res = await fetch(`${base}/qwen/`);
   assert.equal(res.status, 200);

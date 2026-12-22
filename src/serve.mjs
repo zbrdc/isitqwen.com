@@ -45,6 +45,7 @@ import {
 } from './render.mjs';
 import { classifyLive, LiveBusy } from './live.mjs';
 import { cardPng } from './ogimage.mjs';
+import { looksLikeSecret } from './util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const PORT = Number(process.env.PORT) || 4173;
@@ -181,7 +182,8 @@ const redirect = (res, location) => send(res, 301, 'text/plain; charset=utf-8', 
 const notFound = (res, options) => html(res, 404, notFoundPage(options));
 
 async function modelRoute(res, id) {
-  if (!/^[^/]+\/[^/]+$/.test(id)) {
+  // An id shaped like a credential is neither checked nor echoed back.
+  if (!/^[^/]+\/[^/]+$/.test(id) || looksLikeSecret(id)) {
     return notFound(res, { title: 'No such model', message: 'A model page lives at /model/<organisation>/<name>.' });
   }
   const release = await findRelease(id);
@@ -377,7 +379,7 @@ async function baseRoute(res, slug) {
 }
 
 async function cardRoute(res, id) {
-  if (!/^[^/]+\/[^/]+$/.test(id)) return notFound(res, { title: 'No such model', message: 'A model page lives at /model/<organisation>/<name>.' });
+  if (!/^[^/]+\/[^/]+$/.test(id) || looksLikeSecret(id)) return notFound(res, { title: 'No such model', message: 'A model page lives at /model/<organisation>/<name>.' });
   const cached = cards.get(id);
   if (cached) {
     // A card holds its verdict for as long as a live one does.

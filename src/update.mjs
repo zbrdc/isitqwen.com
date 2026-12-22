@@ -11,7 +11,7 @@ import { getBases, getFingerprint, listNewest } from './hf.mjs';
 import { newOfficialReleases } from './official.mjs';
 import { emptyDay, publicEvidence, recordModel } from './stats.mjs';
 import { appendJsonl, readJson, readJsonl, writeJson, writeJsonl } from './store.mjs';
-import { mapLimit } from './util.mjs';
+import { looksLikeSecret, mapLimit } from './util.mjs';
 
 const FETCH_LIMIT = Number(process.env.FETCH_LIMIT) || 1000;
 const FINGERPRINT_CONCURRENCY = 8;
@@ -46,7 +46,13 @@ async function main() {
   const seen = new Set(state.seen);
   const floor = state.coveredFrom ? Date.parse(state.coveredFrom) - MARGIN_MS : -Infinity;
   const fresh = fetched
-    .filter((m) => !seen.has(m.id) && Date.parse(m.createdAt) > floor)
+    .filter(
+      (m) =>
+        !seen.has(m.id) &&
+        Date.parse(m.createdAt) > floor &&
+        !looksLikeSecret(m.id) &&
+        !m.bases.some((base) => looksLikeSecret(base.id)),
+    )
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 
   // Follow the base-model chain of bases that are not themselves named Qwen.
@@ -148,7 +154,7 @@ async function main() {
     state.gaps.push({ from: state.coveredTo, to: oldest });
     warn(`gap in coverage from ${state.coveredTo} to ${oldest}`);
   }
-  state.seen = fetched.map((m) => m.id);
+  state.seen = fetched.filter((m) => !looksLikeSecret(m.id)).map((m) => m.id);
   state.coveredFrom = oldest;
   state.coveredTo = newest;
   state.lastRunAt = checkedAt;
